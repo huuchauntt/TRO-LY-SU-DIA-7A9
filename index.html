@@ -295,9 +295,22 @@
     .sample-meta { font-size: 0.8rem; color: var(--muted); }
 
     /* Upload / Camera Zone */
+    .top-hero-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .top-hero-grid .drop-zone {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100%;
+    }
     .upload-row {
       display: grid;
-      grid-template-columns: 1fr 1.2fr;
+      grid-template-columns: 1fr;
       gap: 16px;
       align-items: start;
     }
@@ -1080,7 +1093,7 @@
       .btn-row-grid .btn-cta { grid-column: 1 / -1; width: 100%; }
       .btn-row-grid .btn { width: 100%; white-space: nowrap; padding: 9px 8px; font-size: 0.82rem; }
       .quick-start-row .btn { font-size: 0.82rem; padding: 10px 8px; white-space: nowrap; }
-      .upload-row, .filter-row { grid-template-columns: 1fr !important; }
+      .top-hero-grid, .upload-row, .filter-row { grid-template-columns: 1fr !important; }
       .mode-tabs { grid-template-columns: repeat(3, 1fr); gap: 6px; }
       .tab-btn { font-size: 0.78rem; padding: 8px 6px; min-height: 48px; flex-direction: column; gap: 3px; }
       .match-container { grid-template-columns: 1fr 44px 1fr; }
@@ -1266,6 +1279,8 @@
     <!-- PANEL 1: CHỌN BÀI SGK & TỰ NHẬP KHẢO BÀI -->
     <section class="panel active" id="panel-input">
       <div class="card">
+        <div class="top-hero-grid">
+          <div class="top-hero-left">
         <div class="card-title card-title-inline ktt-title-row" style="justify-content:flex-start; gap:8px;">
           <span>📚 Kho kiến thức SGK Lịch sử &amp; Địa lí 7</span>
           <span class="pill green" id="subject-count-pill" style="white-space:nowrap; flex-shrink:0;">39 bài</span>
@@ -1294,17 +1309,8 @@
           </div>
           <div class="sample-grid" id="sample-grid" style="display:none;"></div>
         </div>
-
-
-      </div>
-
-      <div class="card">
-        <div class="card-title card-title-inline">
-          <span>✍️ Nhập / Chụp ảnh / Ghi âm nội dung</span>
-          <button class="btn btn-danger btn-sm" id="btn-clear-for-new" type="button" style="white-space:nowrap; flex-shrink:0;">🆕 Bài mới</button>
-        </div>
-
-        <div class="upload-row" style="margin-bottom:12px;">
+          </div>
+          <div class="top-hero-right">
           <div class="drop-zone" style="padding:14px;">
             <div style="font-size:1.6rem;">📸</div>
             <div style="font-weight:700; color:var(--navy); font-size:0.9rem;">Chụp hoặc chọn ảnh trang sách</div>
@@ -1325,6 +1331,18 @@
               </div>
             </details>
           </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title card-title-inline">
+          <span>✍️ Nhập / Chụp ảnh / Ghi âm nội dung</span>
+          <button class="btn btn-danger btn-sm" id="btn-clear-for-new" type="button" style="white-space:nowrap; flex-shrink:0;">🆕 Bài mới</button>
+        </div>
+
+        <div class="upload-row" style="margin-bottom:12px;">
+
 
           <div>
             <label for="lesson-title-input" style="font-weight:700; font-size:0.88rem; color:var(--navy);">Tên bài / Nội dung cần khảo:</label>
