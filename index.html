@@ -1054,11 +1054,29 @@
     }
 
     @media (max-width: 720px) {
-      .app-header { position: relative; padding: 12px 14px; }
+      .app-header { position: relative; padding: 10px 14px; }
       .card { padding: 14px; border-radius: 14px; }
       textarea, input[type="text"], input[type="password"], select { font-size: 16px; scroll-margin-top: 16px; }
       .btn-cta { width: 100%; }
-      .header-actions { width: 100%; justify-content: flex-start; }
+      #btn-view-mode { display: none !important; }
+      .header-actions { width: 100%; justify-content: flex-start; flex-wrap: nowrap; gap: 8px; }
+      .header-actions .icon-btn { font-size: 0.78rem; padding: 7px 11px; white-space: nowrap; }
+      #panel-input .sub-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      #panel-input .sub-tab { padding: 8px 3px; font-size: 0.71rem; text-align: center; display: flex; align-items: center; justify-content: center; line-height: 1.2; white-space: nowrap; }
+      .header-actions { gap: 6px; }
+      .header-actions .icon-btn { font-size: 0.74rem; padding: 6px 9px; }
+      .card-title-inline { flex-wrap: nowrap !important; gap: 8px; }
+      .card-title-inline span { font-size: 0.92rem; line-height: 1.25; }
+      .card-title-inline .btn { padding: 6px 9px; font-size: 0.76rem; }
+      #panel-recall .sub-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      #panel-recall .sub-tab { padding: 8px 6px; font-size: 0.76rem; text-align: center; display: flex; align-items: center; justify-content: center; line-height: 1.25; }
+      .inline-toolbar { display: flex; flex-wrap: nowrap !important; gap: 5px !important; width: 100%; }
+      .inline-toolbar .btn { padding: 7px 8px; font-size: 0.78rem; white-space: nowrap; }
+      .inline-toolbar .btn:not(.js-font-dec):not(.js-font-inc) { flex: 1; justify-content: center; }
+      .btn-row-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .btn-row-grid .btn-cta { grid-column: 1 / -1; width: 100%; }
+      .btn-row-grid .btn { width: 100%; white-space: nowrap; padding: 9px 8px; font-size: 0.82rem; }
+      .quick-start-row .btn { font-size: 0.82rem; padding: 10px 8px; white-space: nowrap; }
       .upload-row, .filter-row { grid-template-columns: 1fr !important; }
       .mode-tabs { grid-template-columns: repeat(3, 1fr); gap: 6px; }
       .tab-btn { font-size: 0.78rem; padding: 8px 6px; min-height: 48px; flex-direction: column; gap: 3px; }
@@ -1067,6 +1085,80 @@
       #history-card table { font-size: 0.76rem; }
       #history-card th, #history-card td { padding: 7px 5px; }
       #history-card .pill { font-size: 0.72rem; padding: 3px 6px; }
+    }
+
+    /* Guide Modal */
+    .guide-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(3px);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .guide-modal-backdrop.open { display: flex; }
+    .guide-modal {
+      background: #FFFFFF;
+      border-radius: 18px;
+      max-width: 720px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+      border: 1px solid var(--border);
+    }
+    .guide-modal-header {
+      position: sticky;
+      top: 0;
+      background: linear-gradient(135deg, var(--navy) 0%, #0369A1 100%);
+      color: #FFFFFF;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 2;
+    }
+    .guide-modal-header h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+    .guide-modal-close {
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fff;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .guide-modal-body { padding: 16px 18px; font-size: 0.92rem; line-height: 1.55; color: var(--text); }
+    .guide-step {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--teal);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+    }
+    .guide-step > strong:first-child { color: var(--navy); display: block; margin-bottom: 4px; }
+    .guide-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .guide-item {
+      background: #F0F9FF;
+      border: 1px solid #BAE6FD;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.85rem;
+    }
+    @media (max-width: 720px) {
+      .guide-grid { grid-template-columns: 1fr; }
+      .guide-modal-body { padding: 14px; font-size: 0.88rem; }
     }
   </style>
 </head>
@@ -1084,6 +1176,7 @@
         <button class="icon-btn" id="btn-timer-toggle" type="button">⏱️ 00:00</button>
         <button class="icon-btn" id="btn-view-mode" type="button">💻 Giao diện: Tự động</button>
         <button class="icon-btn" id="btn-sound" type="button">🔊 Âm thanh: Bật</button>
+        <button class="icon-btn" id="btn-open-guide" type="button">📖 Hướng dẫn</button>
       </div>
     </div>
   </header>
@@ -1126,14 +1219,14 @@
     <section class="panel active" id="panel-input">
       <div class="card">
         <div class="card-title">
-          <span>📚 Kho kiến thức SGK Lịch sử &amp; Địa lí 7 (Kết nối tri thức)</span>
+          <span>📚 Kho kiến thức SGK Lịch sử &amp; Địa lí 7</span>
           <span class="pill green" id="subject-count-pill">39 bài chuẩn SGK</span>
         </div>
 
         <div class="sub-tabs" style="margin-bottom:12px;">
-          <button class="sub-tab active" data-subj="Lịch sử 7" id="subj-tab-ls" type="button">📜 Lịch sử 7 (18 bài)</button>
-          <button class="sub-tab" data-subj="Địa lí 7" id="subj-tab-dl" type="button">🌍 Địa lí 7 (19 bài)</button>
-          <button class="sub-tab" data-subj="Chủ đề chung" id="subj-tab-cdc" type="button">🔗 Chủ đề chung (2 bài)</button>
+          <button class="sub-tab active" data-subj="Lịch sử 7" id="subj-tab-ls" type="button">📜 Lịch sử 7</button>
+          <button class="sub-tab" data-subj="Địa lí 7" id="subj-tab-dl" type="button">🌍 Địa lí 7</button>
+          <button class="sub-tab" data-subj="Chủ đề chung" id="subj-tab-cdc" type="button">🔗 Chủ đề chung</button>
         </div>
 
         <div id="ls-browser">
@@ -1147,6 +1240,10 @@
               <select id="lesson-select" style="margin-top:4px;"></select>
             </div>
           </div>
+          <div class="quick-start-row" style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:4px;">
+            <button class="btn btn-navy" id="btn-quick-recall" type="button" style="width:100%;">🚀 Khảo bài ngay</button>
+            <button class="btn btn-primary" id="btn-quick-quiz" type="button" style="width:100%;">📝 Làm trắc nghiệm</button>
+          </div>
           <div class="sample-grid" id="sample-grid" style="display:none;"></div>
         </div>
 
@@ -1154,9 +1251,9 @@
       </div>
 
       <div class="card">
-        <div class="card-title">
-          <span>✍️ Tự nhập / Chụp ảnh / Ghi âm nội dung để khảo</span>
-          <button class="btn btn-danger btn-sm" id="btn-clear-for-new" type="button">🆕 Bài mới</button>
+        <div class="card-title card-title-inline">
+          <span>✍️ Nhập / Chụp ảnh / Ghi âm nội dung</span>
+          <button class="btn btn-danger btn-sm" id="btn-clear-for-new" type="button" style="white-space:nowrap; flex-shrink:0;">🆕 Bài mới</button>
         </div>
 
         <div class="upload-row" style="margin-bottom:12px;">
@@ -1173,7 +1270,7 @@
               <div class="scan-bar" id="scan-bar"></div>
             </div>
             <details style="margin-top:8px; width:100%; text-align:left;">
-              <summary style="cursor:pointer; font-size:0.8rem; color:var(--muted); font-weight:600; user-select:none;">🔑 Dành cho giáo viên: Cài đặt Gemini API Key quét ảnh</summary>
+              <summary style="cursor:pointer; font-size:0.8rem; color:var(--muted); font-weight:600; user-select:none;">🔑 Cài đặt Gemini API Key quét ảnh</summary>
               <div class="api-key-row" style="margin-top:6px;">
                 <input type="password" id="gemini-api-key" placeholder="Gemini API Key (tùy chọn để quét ảnh thật)">
                 <button class="btn btn-outline btn-sm" id="btn-save-apikey" type="button">💾 Lưu</button>
@@ -1187,7 +1284,7 @@
 
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
               <label for="lesson-text-input" style="font-weight:700; font-size:0.88rem; color:var(--navy);">Nội dung kiến thức:</label>
-              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <div class="inline-toolbar" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 <button class="btn btn-outline btn-sm js-font-dec" id="btn-font-dec" type="button" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ">A−</button>
                 <button class="btn btn-outline btn-sm js-font-inc" id="btn-font-inc" type="button" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ">A+</button>
                 <button class="btn btn-outline btn-sm" id="btn-toggle-edit-text" type="button">✏️ Sửa chữ</button>
@@ -1198,7 +1295,7 @@
             <div id="lesson-formatted-view" class="formatted-lesson" style="margin:6px 0 10px;"></div>
             <textarea id="lesson-text-input" rows="5" placeholder="Bấm '🆕 Bài mới', sau đó gõ, quét ảnh hoặc bấm Micro để đọc nội dung vào đây..." style="display:none; margin:6px 0 10px;"></textarea>
 
-            <div class="btn-row">
+            <div class="btn-row btn-row-grid">
               <button class="btn btn-navy btn-cta" id="btn-save-and-hide" type="button">💾 Lưu &amp; Khảo ngay →</button>
               <button class="btn btn-primary" id="btn-apply-lesson" type="button">⚡ Tạo đề</button>
               <button class="btn btn-outline" id="btn-go-recall" type="button">Sang Khảo bài →</button>
@@ -1225,12 +1322,14 @@
     <section class="panel" id="panel-recall">
       <div class="card">
         <div class="card-title">
-          <span id="recall-heading">🧠 Chế độ Khảo bài tại nhà</span>
-          <div class="btn-row">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="recall-heading">🧠 Chế độ Khảo bài tại nhà</span>
+            <span class="pill" id="recall-badge">Ẩn từ khóa thông minh</span>
+          </div>
+          <div class="btn-row inline-toolbar">
             <button class="btn btn-outline btn-sm js-font-dec" type="button" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ">A−</button>
             <button class="btn btn-outline btn-sm js-font-inc" type="button" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ">A+</button>
             <button class="btn btn-outline btn-sm" id="btn-tts-lesson" type="button">🔊 Nghe đọc bài mẫu</button>
-            <span class="pill" id="recall-badge">Ẩn từ khóa thông minh</span>
           </div>
         </div>
 
@@ -1250,7 +1349,7 @@
           </label>
           <div class="cloze-passage" id="cloze-passage"></div>
           <div class="hint-box" id="hint-box"></div>
-          <div class="btn-row" style="margin-top:14px;">
+          <div class="btn-row btn-row-grid" style="margin-top:14px;">
             <button class="btn btn-green btn-cta" id="btn-check-cloze" type="button">✅ Chấm điểm</button>
             <button class="btn btn-outline" id="btn-reset-cloze" type="button">🔄 Làm lại</button>
             <button class="btn btn-primary" id="btn-to-quiz" type="button">Sang Trắc nghiệm →</button>
@@ -1266,9 +1365,9 @@
 
           <textarea id="oral-input" rows="5" placeholder="Hãy gõ hoặc bấm nút Micro để đọc lại những kiến thức em vừa học..."></textarea>
 
-          <div class="btn-row" style="margin-top:10px;">
-            <button class="btn btn-amber" id="btn-mic" type="button">🎙️ Đọc bằng giọng nói</button>
+          <div class="btn-row btn-row-grid" style="margin-top:10px;">
             <button class="btn btn-green btn-cta" id="btn-grade-oral" type="button">✅ Chấm điểm</button>
+            <button class="btn btn-amber" id="btn-mic" type="button">🎙️ Đọc giọng nói</button>
             <button class="btn btn-outline" id="btn-clear-oral" type="button">🗑️ Xóa nhập lại</button>
           </div>
 
@@ -1329,7 +1428,7 @@
         </details>
         <div id="quiz-container"></div>
         <div id="quiz-summary-card" style="display:none; margin-top:14px; padding:16px; border-radius:14px; background:#F0F9FF; border:2px solid var(--teal);"></div>
-        <div class="btn-row" style="margin-top:14px;">
+        <div class="btn-row btn-row-grid" style="margin-top:14px;">
           <button class="btn btn-green btn-cta" id="btn-check-quiz" type="button">✅ Nộp bài &amp; Chấm điểm</button>
           <button class="btn btn-amber" id="btn-retry-wrong-quiz" type="button">🩹 Làm lại câu sai</button>
           <button class="btn btn-outline" id="btn-show-answers" type="button" style="display:none;">👁️ Xem đáp án đúng</button>
@@ -1377,6 +1476,54 @@
     </div>
   </div>
   <div class="toast" id="toast"></div>
+
+
+  <!-- Trang Hướng dẫn sử dụng -->
+  <div class="guide-modal-backdrop" id="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="guide-modal">
+      <div class="guide-modal-header">
+        <h2 id="guide-modal-title">📖 Hướng dẫn sử dụng Trợ Lý Khảo Bài 7A9</h2>
+        <button class="guide-modal-close" id="btn-close-guide" type="button">✕ Đóng</button>
+      </div>
+      <div class="guide-modal-body">
+        <h3 style="margin:0 0 10px; color:var(--navy); font-size:1rem;">🧭 Quy trình 4 bước ôn tập hiệu quả</h3>
+        <div class="guide-step">
+          <strong>Bước 1: Chọn bài SGK hoặc tự nhập bài mới (Tab 1)</strong>
+          Chọn môn (<em>Lịch sử 7</em>, <em>Địa lí 7</em>, <em>Chủ đề chung</em>), chọn Chương và Bài học cần ôn. Nếu muốn ôn nội dung ngoài SGK, bấm <strong>🆕 Bài mới</strong> để tự gõ, đọc ghi âm hoặc chụp ảnh trang sách.
+        </div>
+        <div class="guide-step">
+          <strong>Bước 2: Đọc hiểu &amp; chọn từ khóa trọng tâm</strong>
+          Đọc kỹ phần tóm tắt kiến thức (dùng nút <strong>A− / A+</strong> để chỉnh cỡ chữ dễ nhìn). Em có thể chạm vào các thẻ từ khóa bên dưới để bật/tắt những từ muốn luyện điền khuyết.
+        </div>
+        <div class="guide-step">
+          <strong>Bước 3: Tự khảo bài tại nhà (Tab 2 – Khảo bài)</strong>
+          Bấm <strong>🚀 Khảo bài ngay</strong>. Em có thể chọn:
+          <ul style="margin:4px 0 0 18px; padding:0;">
+            <li><strong>Ẩn từ khóa &amp; Điền lại:</strong> Điền từ còn thiếu vào ô trống (nên bật <em>Tự chấm không dấu</em> khi gõ nhanh trên điện thoại; quên từ nào bấm <strong>💡</strong> để xem gợi ý).</li>
+            <li><strong>Ẩn toàn bộ &amp; Đọc/Gõ thuộc lòng:</strong> Che toàn bộ bài để tự nhớ lại, gõ hoặc đọc bằng micro rồi bấm <strong>✅ Chấm điểm</strong>.</li>
+          </ul>
+        </div>
+        <div class="guide-step">
+          <strong>Bước 4: Luyện Trắc nghiệm 5 dạng (Tab 3 – Trắc nghiệm)</strong>
+          Bấm <strong>📝 Làm trắc nghiệm</strong> để làm đủ 5 dạng câu hỏi (Nhiều lựa chọn, Đúng/Sai, Ghép nối, Kéo thả/Chạm chọn từ, Điền khuyết). Sau khi bấm <strong>✅ Nộp bài &amp; Chấm điểm</strong>, dùng nút <strong>🩹 Làm lại câu sai</strong> để sửa ngay các câu chưa đúng.
+        </div>
+
+        <h3 style="margin:14px 0 6px; color:var(--navy); font-size:1rem;">🛠️ Giải thích các nút chức năng</h3>
+        <div class="guide-grid">
+          <div class="guide-item"><strong>⏱️ 00:00:</strong> Bật/tạm dừng đồng hồ bấm giờ để tự rèn tốc độ làm bài.</div>
+          <div class="guide-item"><strong>🔊 Âm thanh / Nghe đọc:</strong> Bật/tắt tiếng phản hồi và nghe máy đọc bài mẫu, câu hỏi bằng tiếng Việt.</div>
+          <div class="guide-item"><strong>✏️ Sửa chữ &amp; 🎙️ Ghi âm:</strong> Cho phép chỉnh sửa lại nội dung bài học hoặc đọc bằng giọng nói (tốt nhất trên Chrome).</div>
+          <div class="guide-item"><strong>📷 Ảnh &amp; 🔍 Quét:</strong> Chọn hoặc chụp ảnh trang sách/vở để trích xuất chữ (dùng Gemini API Key nếu quét ảnh AI).</div>
+          <div class="guide-item"><strong>⚙️ Tùy chỉnh số câu:</strong> Mở ra ở Tab 3 khi muốn tăng/giảm số lượng câu hỏi từng phần.</div>
+          <div class="guide-item"><strong>📊 Lịch sử &amp; CSV:</strong> Tự động lưu kết quả mỗi lần chấm điểm để xem tiến bộ hoặc tải/copy gửi thầy cô.</div>
+        </div>
+
+        <div style="margin-top:14px; text-align:right;">
+          <button class="btn btn-navy" id="btn-start-from-guide" type="button">🚀 Đã hiểu, bắt đầu học ngay!</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script>
     // ====== 1. DỮ LIỆU MẪU SGK LỚP 7 (OFFLINE) ======
@@ -7081,6 +7228,8 @@
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => { soundClick(); switchTab(btn.dataset.tab); });
     });
+    document.getElementById('btn-quick-recall')?.addEventListener('click', () => { soundClick(); switchTab('panel-recall'); });
+    document.getElementById('btn-quick-quiz')?.addEventListener('click', () => { soundClick(); switchTab('panel-quiz'); });
 
     document.querySelectorAll('.sub-tab').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -7313,6 +7462,20 @@
     initChapterFilter();
     loadLesson(buildLessonFromText(SAMPLE_LESSONS[0].title, SAMPLE_LESSONS[0].text, SAMPLE_LESSONS[0]));
     loadHistory();
+
+    (function initGuideModal() {
+      const modal = document.getElementById('guide-modal');
+      const openBtn = document.getElementById('btn-open-guide');
+      const closeBtn = document.getElementById('btn-close-guide');
+      const startBtn = document.getElementById('btn-start-from-guide');
+      if (!modal || !openBtn) return;
+      const close = () => modal.classList.remove('open');
+      openBtn.addEventListener('click', () => { soundClick(); modal.classList.add('open'); });
+      closeBtn?.addEventListener('click', () => { soundClick(); close(); });
+      startBtn?.addEventListener('click', () => { soundClick(); close(); });
+      modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    })();
+
   </script>
 </body>
 </html>
