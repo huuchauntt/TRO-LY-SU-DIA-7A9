@@ -6375,15 +6375,15 @@
         return;
       }
 
-      // So sánh từng từ theo thứ tự (LCS) để chỉ rõ từ đúng, từ sai/thừa và chỗ còn thiếu
+      // So sánh từng từ theo thứ tự (LCS) bằng cặp { raw, norm } để không lệch chỉ số khi có dấu gạch ngang (–, -)
       const origRawTokens = state.currentLesson.text.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
       const userRawTokens = rawUser.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
-      const origNormTokens = origRawTokens.map(t => normalizeVN(t, true)).filter(Boolean);
-      const userNormTokens = userRawTokens.map(t => normalizeVN(t, true)).filter(Boolean);
+      const origPairs = origRawTokens.map(raw => ({ raw, norm: normalizeVN(raw, true) })).filter(p => p.norm);
+      const userPairs = userRawTokens.map(raw => ({ raw, norm: normalizeVN(raw, true) })).filter(p => p.norm);
 
-      const n = origNormTokens.length;
-      const m = userNormTokens.length;
-      const origTokens = origNormTokens;
+      const n = origPairs.length;
+      const m = userPairs.length;
+      const origTokens = origPairs;
 
       let matchedWords = 0;
       let wrongCount = 0;
@@ -6395,9 +6395,9 @@
         for (let i = n - 1; i >= 0; i--) {
           const row = dp[i];
           const nextRow = dp[i + 1];
-          const oTok = origNormTokens[i];
+          const oTok = origPairs[i].norm;
           for (let j = m - 1; j >= 0; j--) {
-            if (oTok === userNormTokens[j]) {
+            if (oTok === userPairs[j].norm) {
               row[j] = 1 + nextRow[j + 1];
             } else {
               row[j] = nextRow[j] >= row[j + 1] ? nextRow[j] : row[j + 1];
@@ -6415,19 +6415,19 @@
           }
         };
         while (i < n && j < m) {
-          if (origNormTokens[i] === userNormTokens[j]) {
+          if (origPairs[i].norm === userPairs[j].norm) {
             flushMiss();
             matchedWords++;
-            const esc = userRawTokens[j].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            const esc = userPairs[j].raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
             diffParts.push(`<span class="diff-ok">${esc}</span>`);
             i++; j++;
           } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-            missBuf.push(origRawTokens[i]);
+            missBuf.push(origPairs[i].raw);
             i++;
           } else {
             flushMiss();
             wrongCount++;
-            const esc = userRawTokens[j].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            const esc = userPairs[j].raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
             diffParts.push(`<span class="diff-wrong">${esc}</span>`);
             j++;
           }
@@ -6435,20 +6435,20 @@
         while (j < m) {
           flushMiss();
           wrongCount++;
-          const esc = userRawTokens[j].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+          const esc = userPairs[j].raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
           diffParts.push(`<span class="diff-wrong">${esc}</span>`);
           j++;
         }
         while (i < n) {
-          missBuf.push(origRawTokens[i]);
+          missBuf.push(origPairs[i].raw);
           i++;
         }
         flushMiss();
       } else {
-        const origSet = new Set(origNormTokens);
-        userRawTokens.forEach((raw, idx) => {
-          const esc = raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-          if (origSet.has(userNormTokens[idx])) {
+        const origSet = new Set(origPairs.map(p => p.norm));
+        userPairs.forEach((p) => {
+          const esc = p.raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+          if (origSet.has(p.norm)) {
             matchedWords++;
             diffParts.push(`<span class="diff-ok">${esc}</span>`);
           } else {
@@ -7358,8 +7358,13 @@
         oralEl.value = (baseText ? baseText + ' ' : '') + transcript.trim();
       };
       recognition.onerror = () => {
-        document.getElementById('btn-mic').textContent = '🎙️ Đọc bằng giọng nói';
+        recognition = null;
+        document.getElementById('btn-mic').textContent = '🎙️ Đọc giọng nói';
         showToast('Không thu được âm thanh, hãy kiểm tra quyền Micro hoặc gõ phím.');
+      };
+      recognition.onend = () => {
+        recognition = null;
+        document.getElementById('btn-mic').textContent = '🎙️ Đọc giọng nói';
       };
       recognition.start();
     });
