@@ -745,8 +745,8 @@
       align-items: center;
       justify-content: center;
       min-width: 110px;
-      min-height: 34px;
-      padding: 3px 10px;
+      min-height: 40px;
+      padding: 4px 12px;
       margin: 2px 4px;
       border-radius: 8px;
       border: 2px dashed var(--teal);
@@ -1092,7 +1092,7 @@
     <!-- Thống kê nhanh -->
     <div class="stats-bar">
       <div class="stat-box">
-        <div class="stat-val" id="stat-lesson">Tin học 7</div>
+        <div class="stat-val" id="stat-lesson">Lịch sử &amp; Địa lí 7</div>
         <div class="stat-lbl">Bài học đang chọn</div>
       </div>
       <div class="stat-box">
@@ -1172,10 +1172,13 @@
               <img id="preview-img" alt="Ảnh trang sách đã chụp">
               <div class="scan-bar" id="scan-bar"></div>
             </div>
-            <div class="api-key-row">
-              <input type="password" id="gemini-api-key" placeholder="Gemini API Key (tùy chọn để quét ảnh thật)">
-              <button class="btn btn-outline btn-sm" id="btn-save-apikey" type="button">💾 Lưu</button>
-            </div>
+            <details style="margin-top:8px; width:100%; text-align:left;">
+              <summary style="cursor:pointer; font-size:0.8rem; color:var(--muted); font-weight:600; user-select:none;">🔑 Dành cho giáo viên: Cài đặt Gemini API Key quét ảnh</summary>
+              <div class="api-key-row" style="margin-top:6px;">
+                <input type="password" id="gemini-api-key" placeholder="Gemini API Key (tùy chọn để quét ảnh thật)">
+                <button class="btn btn-outline btn-sm" id="btn-save-apikey" type="button">💾 Lưu</button>
+              </div>
+            </details>
           </div>
 
           <div>
@@ -1290,7 +1293,9 @@
             <span class="pill green" id="quiz-score-pill">Chưa chấm điểm</span>
           </div>
         </div>
-        <div class="quiz-config-bar">
+        <details class="quiz-cfg-details" style="margin-bottom:12px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:0.88rem; color:var(--navy); padding:8px 12px; background:#F8FAFC; border:1px solid var(--border); border-radius:10px; user-select:none;">⚙️ Tùy chỉnh số câu các phần (mặc định 24 ý)</summary>
+          <div class="quiz-config-bar" style="margin-top:8px;">
           <div class="quiz-config-item">
             <span>Phần A (Nhiều lựa chọn):</span>
             <select id="cfg-mcq-count" aria-label="Số câu nhiều lựa chọn"><option value="1">1 câu</option><option value="2">2 câu</option><option value="3">3 câu</option><option value="4" selected>4 câu</option><option value="5">5 câu</option><option value="6">6 câu</option><option value="7">7 câu</option><option value="8">8 câu</option><option value="9">9 câu</option><option value="10">10 câu</option></select>
@@ -1321,6 +1326,7 @@
           </div>
           <button class="btn btn-primary btn-sm" id="btn-apply-quiz-cfg" type="button">⚡ Cập nhật số câu</button>
         </div>
+        </details>
         <div id="quiz-container"></div>
         <div id="quiz-summary-card" style="display:none; margin-top:14px; padding:16px; border-radius:14px; background:#F0F9FF; border:2px solid var(--teal);"></div>
         <div class="btn-row" style="margin-top:14px;">
@@ -7065,6 +7071,7 @@
     });
 
     function switchTab(panelId) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === panelId));
       document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === panelId));
       if (panelId === 'panel-quiz') setTimeout(drawMatchLines, 60);
