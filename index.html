@@ -1068,6 +1068,9 @@
       .card-title-inline { flex-wrap: nowrap !important; gap: 8px; }
       .card-title-inline span { font-size: 0.92rem; line-height: 1.25; }
       .card-title-inline .btn { padding: 6px 9px; font-size: 0.76rem; }
+      .ktt-title-row { gap: 5px !important; }
+      .ktt-title-row span:first-child { font-size: 0.80rem !important; white-space: nowrap; }
+      .ktt-title-row .pill { font-size: 0.70rem !important; padding: 3px 7px !important; }
       #panel-recall .sub-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
       #panel-recall .sub-tab { padding: 8px 6px; font-size: 0.76rem; text-align: center; display: flex; align-items: center; justify-content: center; line-height: 1.25; }
       .inline-toolbar { display: flex; flex-wrap: nowrap !important; gap: 5px !important; width: 100%; }
@@ -1160,6 +1163,51 @@
       .guide-grid { grid-template-columns: 1fr; }
       .guide-modal-body { padding: 14px; font-size: 0.88rem; }
     }
+
+    /* Oral grading word-level diff */
+    .oral-diff-box {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      font-size: 0.94rem;
+      line-height: 1.75;
+    }
+    .oral-diff-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .diff-ok {
+      background: #DCFCE7;
+      color: #15803D;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .diff-wrong {
+      background: #FEE2E2;
+      color: #DC2626;
+      padding: 1px 4px;
+      border-radius: 4px;
+      text-decoration: line-through;
+      font-weight: 600;
+    }
+    .diff-miss {
+      background: #FEF3C7;
+      color: #B45309;
+      border: 1px dashed #F59E0B;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -1218,9 +1266,9 @@
     <!-- PANEL 1: CHỌN BÀI SGK & TỰ NHẬP KHẢO BÀI -->
     <section class="panel active" id="panel-input">
       <div class="card">
-        <div class="card-title">
+        <div class="card-title card-title-inline ktt-title-row" style="justify-content:flex-start; gap:8px;">
           <span>📚 Kho kiến thức SGK Lịch sử &amp; Địa lí 7</span>
-          <span class="pill green" id="subject-count-pill">39 bài chuẩn SGK</span>
+          <span class="pill green" id="subject-count-pill" style="white-space:nowrap; flex-shrink:0;">39 bài</span>
         </div>
 
         <div class="sub-tabs" style="margin-bottom:12px;">
@@ -1377,6 +1425,7 @@
             <strong id="oral-percent">0%</strong>
           </div>
           <div class="kw-chips" id="oral-kw-chips"></div>
+          <div class="oral-diff-box" id="oral-diff-box"></div>
         </div>
       </div>
     </section>
@@ -6308,22 +6357,102 @@
         return;
       }
 
-      // So sánh trực tiếp chuỗi dữ liệu nhập/ghi âm với nội dung gốc (theo từng từ, không phân biệt dấu)
-      const origNorm = normalizeVN(state.currentLesson.text, true);
-      const origTokens = origNorm.split(' ').filter(Boolean);
-      const userTokens = userNorm.split(' ').filter(Boolean);
+      // So sánh từng từ theo thứ tự (LCS) để chỉ rõ từ đúng, từ sai/thừa và chỗ còn thiếu
+      const origRawTokens = state.currentLesson.text.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
+      const userRawTokens = rawUser.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
+      const origNormTokens = origRawTokens.map(t => normalizeVN(t, true)).filter(Boolean);
+      const userNormTokens = userRawTokens.map(t => normalizeVN(t, true)).filter(Boolean);
 
-      const origFreq = {};
-      origTokens.forEach(t => { origFreq[t] = (origFreq[t] || 0) + 1; });
+      const n = origNormTokens.length;
+      const m = userNormTokens.length;
+      const origTokens = origNormTokens;
 
       let matchedWords = 0;
-      const remainingFreq = Object.assign({}, origFreq);
-      userTokens.forEach(t => {
-        if (remainingFreq[t] > 0) {
-          matchedWords++;
-          remainingFreq[t]--;
+      let wrongCount = 0;
+      let missCount = 0;
+      const diffParts = [];
+
+      if (n * m <= 2500000) {
+        const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+        for (let i = n - 1; i >= 0; i--) {
+          const row = dp[i];
+          const nextRow = dp[i + 1];
+          const oTok = origNormTokens[i];
+          for (let j = m - 1; j >= 0; j--) {
+            if (oTok === userNormTokens[j]) {
+              row[j] = 1 + nextRow[j + 1];
+            } else {
+              row[j] = nextRow[j] >= row[j + 1] ? nextRow[j] : row[j + 1];
+            }
+          }
         }
-      });
+        let i = 0, j = 0;
+        let missBuf = [];
+        const flushMiss = () => {
+          if (missBuf.length) {
+            missCount += missBuf.length;
+            const esc = missBuf.join(' ').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            diffParts.push(`<span class="diff-miss">[thiếu: ${esc}]</span>`);
+            missBuf = [];
+          }
+        };
+        while (i < n && j < m) {
+          if (origNormTokens[i] === userNormTokens[j]) {
+            flushMiss();
+            matchedWords++;
+            const esc = userRawTokens[j].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            diffParts.push(`<span class="diff-ok">${esc}</span>`);
+            i++; j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            missBuf.push(origRawTokens[i]);
+            i++;
+          } else {
+            flushMiss();
+            wrongCount++;
+            const esc = userRawTokens[j].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            diffParts.push(`<span class="diff-wrong">${esc}</span>`);
+            j++;
+          }
+        }
+        while (j < m) {
+          flushMiss();
+          wrongCount++;
+          const esc = userRawTokens[j].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+          diffParts.push(`<span class="diff-wrong">${esc}</span>`);
+          j++;
+        }
+        while (i < n) {
+          missBuf.push(origRawTokens[i]);
+          i++;
+        }
+        flushMiss();
+      } else {
+        const origSet = new Set(origNormTokens);
+        userRawTokens.forEach((raw, idx) => {
+          const esc = raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+          if (origSet.has(userNormTokens[idx])) {
+            matchedWords++;
+            diffParts.push(`<span class="diff-ok">${esc}</span>`);
+          } else {
+            wrongCount++;
+            diffParts.push(`<span class="diff-wrong">${esc}</span>`);
+          }
+        });
+        missCount = Math.max(0, n - matchedWords);
+      }
+
+      const diffBox = document.getElementById('oral-diff-box');
+      if (diffBox) {
+        diffBox.style.display = 'block';
+        diffBox.innerHTML = `
+          <div class="oral-diff-legend">
+            <span class="diff-ok">✓ Đúng (${matchedWords} từ)</span>
+            <span class="diff-wrong">✗ Sai / thừa (${wrongCount} từ)</span>
+            <span class="diff-miss">⚠ Thiếu (${missCount} từ)</span>
+          </div>
+          <div>${diffParts.join(' ')}</div>
+        `;
+      }
 
       const pct = origTokens.length ? Math.min(100, Math.round((matchedWords / origTokens.length) * 100)) : 0;
 
