@@ -6549,7 +6549,7 @@
         try { recognition.stop(); } catch (e) {}
         recognition = null;
         const micBtn = document.getElementById('btn-mic');
-        if (micBtn) micBtn.textContent = '🎙️ Đọc bằng giọng nói';
+        if (micBtn) micBtn.textContent = '🎙️ Đọc giọng nói';
       }
 
       const rawUser = document.getElementById('oral-input').value;
@@ -7525,39 +7525,52 @@
     document.getElementById('btn-mic').addEventListener('click', () => {
       soundClick();
       startTimer();
+      const micBtn = document.getElementById('btn-mic');
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        showToast('Khung xem trước chưa hỗ trợ Micro Web API. Hãy dùng Micro trên bàn phím điện thoại để đọc vào ô!');
+        showToast('Trình duyệt chưa hỗ trợ Micro Web API. Hãy dùng Micro trên bàn phím điện thoại để đọc vào ô!');
         return;
       }
       if (recognition) {
-        recognition.stop();
+        try { recognition.stop(); } catch (e) {}
         recognition = null;
-        document.getElementById('btn-mic').textContent = '🎙️ Đọc bằng giọng nói';
+        micBtn.textContent = '🎙️ Đọc giọng nói';
         return;
       }
+      hideOralGradingResult();
       const oralEl = document.getElementById('oral-input');
       const baseText = oralEl.value.trim();
-      recognition = new SR();
-      recognition.lang = 'vi-VN';
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      document.getElementById('btn-mic').textContent = '⏹️ Đang nghe... (Bấm để dừng)';
-      recognition.onresult = (event) => {
-        let transcript = '';
-        for (let i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript + ' ';
-        oralEl.value = (baseText ? baseText + ' ' : '') + transcript.trim();
-      };
-      recognition.onerror = () => {
+      try {
+        recognition = new SR();
+        recognition.lang = 'vi-VN';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        micBtn.textContent = '⏹️ Đang nghe... (Bấm để dừng)';
+        recognition.onresult = (event) => {
+          hideOralGradingResult();
+          let transcript = '';
+          for (let i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript + ' ';
+          oralEl.value = (baseText ? baseText + ' ' : '') + transcript.trim();
+        };
+        recognition.onerror = (ev) => {
+          recognition = null;
+          micBtn.textContent = '🎙️ Đọc giọng nói';
+          if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
+            showToast('Trình duyệt chưa cấp quyền Micro. Hãy cho phép Micro hoặc dùng bàn phím nhé!');
+          } else {
+            showToast('Không thu được âm thanh, hãy kiểm tra quyền Micro hoặc gõ phím.');
+          }
+        };
+        recognition.onend = () => {
+          recognition = null;
+          micBtn.textContent = '🎙️ Đọc giọng nói';
+        };
+        recognition.start();
+      } catch (err) {
         recognition = null;
-        document.getElementById('btn-mic').textContent = '🎙️ Đọc giọng nói';
-        showToast('Không thu được âm thanh, hãy kiểm tra quyền Micro hoặc gõ phím.');
-      };
-      recognition.onend = () => {
-        recognition = null;
-        document.getElementById('btn-mic').textContent = '🎙️ Đọc giọng nói';
-      };
-      recognition.start();
+        micBtn.textContent = '🎙️ Đọc giọng nói';
+        showToast('Không thể bật Micro lúc này, em hãy thử lại hoặc gõ phím nhé!');
+      }
     });
 
     function switchTab(panelId) {
