@@ -1433,7 +1433,7 @@
 
           <div class="btn-row btn-row-grid" style="margin-top:10px;">
             <button class="btn btn-green btn-cta" id="btn-grade-oral" type="button">✅ Chấm điểm</button>
-            <button class="btn btn-amber" id="btn-mic" type="button">🎙️ Đọc giọng nói</button>
+            <button class="btn btn-amber" id="btn-mic" type="button">🎙️ Trả bài bằng giọng nói</button>
             <button class="btn btn-outline" id="btn-clear-oral" type="button">🗑️ Xóa nhập lại</button>
           </div>
 
@@ -1567,7 +1567,7 @@
           Bấm <strong>🚀 Khảo bài ngay</strong> (nội dung mới nhập sẽ được tự động lưu). Em có thể chọn:
           <ul style="margin:4px 0 0 18px; padding:0;">
             <li><strong>Ẩn từ khóa &amp; Điền lại:</strong> Hệ thống tự phân tích và ẩn từ khóa trải đều theo từng đoạn/ý trong toàn bài (bật <em>Tự chấm không dấu</em> khi gõ nhanh trên điện thoại; bấm <strong>💡</strong> để xem gợi ý).</li>
-            <li><strong>Ẩn toàn bộ &amp; Đọc/Gõ thuộc lòng:</strong> Che toàn bộ bài để tự nhớ lại, gõ hoặc đọc bằng micro rồi bấm <strong>✅ Chấm điểm</strong>. Kết quả sẽ tô màu rõ từng từ: <span style="color:#15803D;font-weight:700;">Xanh (đúng)</span>, <span style="color:#DC2626;font-weight:700;">Đỏ (sai/thừa)</span> và <span style="color:#B45309;font-weight:700;">Vàng [thiếu: ...]</span>.</li>
+            <li><strong>Ẩn toàn bộ &amp; Đọc/Gõ thuộc lòng:</strong> Che toàn bộ bài để tự nhớ lại, gõ hoặc bấm <strong>🎙️ Trả bài bằng giọng nói</strong> rồi bấm <strong>✅ Chấm điểm</strong> (bảng ý chính sẽ hiện chi tiết sau khi chấm). Kết quả sẽ tô màu rõ từng từ: <span style="color:#15803D;font-weight:700;">Xanh (đúng)</span>, <span style="color:#DC2626;font-weight:700;">Đỏ (sai/thừa)</span> và <span style="color:#B45309;font-weight:700;">Vàng [thiếu: ...]</span>.</li>
           </ul>
         </div>
         <div class="guide-step">
@@ -6524,6 +6524,13 @@
     }
 
     // ====== 10. KHẢO BÀI 2: ĐỌC / GÕ THUỘC LÒNG ======
+    function renderOralSummaryChips() {
+      const chips = document.getElementById('oral-kw-chips');
+      if (!chips) return;
+      const count = (state.currentLesson && Array.isArray(state.currentLesson.keywords)) ? state.currentLesson.keywords.length : 0;
+      chips.innerHTML = `<span class="kw-chip" style="background:#F1F5F9; color:#334155; border-color:#CBD5E1; font-weight:600;">📌 Bài học gồm ${count} ý chính — Hãy đọc hoặc gõ lại rồi bấm Chấm điểm</span>`;
+    }
+
     function hideOralGradingResult() {
       const diffBox = document.getElementById('oral-diff-box');
       if (diffBox) {
@@ -6532,6 +6539,7 @@
       }
       const peekEl = document.getElementById('peek-content');
       if (peekEl) peekEl.style.display = 'none';
+      renderOralSummaryChips();
     }
 
     function initOral() {
@@ -6539,8 +6547,6 @@
       document.getElementById('oral-fill').style.width = '0%';
       document.getElementById('oral-percent').textContent = '0%';
       hideOralGradingResult();
-      const chips = document.getElementById('oral-kw-chips');
-      chips.innerHTML = state.currentLesson.keywords.map((_, i) => `<span class="kw-chip" data-kw="${i}">Ý chính ${i + 1}: ?</span>`).join('');
     }
 
     function gradeOral() {
@@ -6549,7 +6555,7 @@
         try { recognition.stop(); } catch (e) {}
         recognition = null;
         const micBtn = document.getElementById('btn-mic');
-        if (micBtn) micBtn.textContent = '🎙️ Đọc giọng nói';
+        if (micBtn) micBtn.textContent = '🎙️ Trả bài bằng giọng nói';
       }
 
       const rawUser = document.getElementById('oral-input').value;
@@ -7501,7 +7507,7 @@
       loadLesson(built);
       switchTab('panel-recall');
       // Mở thẳng chế độ Ẩn toàn bộ & Đọc/Gõ thuộc lòng để khảo đúng nội dung vừa nhập
-      document.querySelectorAll('.sub-tab').forEach(b => b.classList.toggle('active', b.dataset.recall === 'oral'));
+      document.querySelectorAll('#panel-recall .sub-tab').forEach(b => b.classList.toggle('active', b.dataset.recall === 'oral'));
       document.getElementById('recall-cloze-view').style.display = 'none';
       document.getElementById('recall-oral-view').style.display = 'block';
       document.getElementById('peek-content').style.display = 'none';
@@ -7534,7 +7540,7 @@
       if (recognition) {
         try { recognition.stop(); } catch (e) {}
         recognition = null;
-        micBtn.textContent = '🎙️ Đọc giọng nói';
+        micBtn.textContent = '🎙️ Trả bài bằng giọng nói';
         return;
       }
       hideOralGradingResult();
@@ -7554,7 +7560,7 @@
         };
         recognition.onerror = (ev) => {
           recognition = null;
-          micBtn.textContent = '🎙️ Đọc giọng nói';
+          micBtn.textContent = '🎙️ Trả bài bằng giọng nói';
           if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
             showToast('Trình duyệt chưa cấp quyền Micro. Hãy cho phép Micro hoặc dùng bàn phím nhé!');
           } else {
@@ -7563,12 +7569,12 @@
         };
         recognition.onend = () => {
           recognition = null;
-          micBtn.textContent = '🎙️ Đọc giọng nói';
+          micBtn.textContent = '🎙️ Trả bài bằng giọng nói';
         };
         recognition.start();
       } catch (err) {
         recognition = null;
-        micBtn.textContent = '🎙️ Đọc giọng nói';
+        micBtn.textContent = '🎙️ Trả bài bằng giọng nói';
         showToast('Không thể bật Micro lúc này, em hãy thử lại hoặc gõ phím nhé!');
       }
     });
@@ -7600,11 +7606,11 @@
       switchTab('panel-quiz');
     });
 
-    document.querySelectorAll('.sub-tab').forEach(btn => {
+    document.querySelectorAll('#panel-recall .sub-tab').forEach(btn => {
       btn.addEventListener('click', (e) => {
         soundClick();
         const mode = e.currentTarget.dataset.recall;
-        document.querySelectorAll('.sub-tab').forEach(b => b.classList.toggle('active', b.dataset.recall === mode));
+        document.querySelectorAll('#panel-recall .sub-tab').forEach(b => b.classList.toggle('active', b.dataset.recall === mode));
         document.getElementById('recall-cloze-view').style.display = mode === 'cloze' ? 'block' : 'none';
         document.getElementById('recall-oral-view').style.display = mode === 'oral' ? 'block' : 'none';
         hideOralGradingResult();
