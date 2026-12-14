@@ -6204,6 +6204,33 @@
       resetTimer(false);
     }
 
+    function syncCustomLessonIfChanged(requireValid = false) {
+      const titleEl = document.getElementById('lesson-title-input');
+      const textEl = document.getElementById('lesson-text-input');
+      if (!titleEl || !textEl) return true;
+      const title = titleEl.value.trim();
+      const text = textEl.value.trim();
+      const curText = (state.currentLesson && state.currentLesson.text) ? state.currentLesson.text.trim() : '';
+      const curTitle = (state.currentLesson && state.currentLesson.title) ? state.currentLesson.title.trim() : '';
+
+      if (text.length < 20) {
+        if (state.isDraftNew && requireValid) {
+          soundError();
+          showToast('Nội dung bài mới hơi ngắn (ít nhất 20 ký tự), em hãy nhập, ghi âm hoặc quét ảnh thêm nhé!');
+          return false;
+        }
+        return true;
+      }
+
+      if (state.isDraftNew || text !== curText || (title && title !== curTitle)) {
+        const matchedSample = SAMPLE_LESSONS.find(s => s.text.trim() === text);
+        const built = buildLessonFromText(title || 'Bài học tự nhập', text, matchedSample);
+        state.isDraftNew = false;
+        loadLesson(built);
+      }
+      return true;
+    }
+
     // ====== 9. KHẢO BÀI 1: ẨN TỪ KHÓA (CLOZE) ======
     function initCloze() {
       const lesson = state.currentLesson;
@@ -7144,6 +7171,7 @@
 
     document.getElementById('btn-clear-for-new').addEventListener('click', () => {
       soundClick();
+      state.isDraftNew = true;
       document.getElementById('lesson-title-input').value = '';
       const ta = document.getElementById('lesson-text-input');
       ta.value = '';
@@ -7234,9 +7262,13 @@
         if (!extracted) throw new Error('Không đọc được chữ từ ảnh');
         const ta = document.getElementById('lesson-text-input');
         ta.value = extracted;
+        if (!document.getElementById('lesson-title-input').value.trim()) {
+          document.getElementById('lesson-title-input').value = 'Bài học từ ảnh chụp';
+        }
+        syncCustomLessonIfChanged(false);
         setLessonEditMode(false);
         soundSuccess();
-        showToast('Đã trích xuất chữ thật từ ảnh! Bấm "Lưu nội dung & Ẩn" hoặc "Tách từ khóa".');
+        showToast('Đã trích xuất chữ từ ảnh & cập nhật nội dung khảo bài!');
       } catch (err) {
         soundError();
         showToast('Mã API chưa đúng hoặc mạng yếu, em kiểm tra lại nhé!');
@@ -7307,6 +7339,7 @@
       }
       const matchedSample = SAMPLE_LESSONS.find(item => item.text.trim() === text.trim());
       const built = buildLessonFromText(title, text, matchedSample);
+      state.isDraftNew = false;
       loadLesson(built);
       switchTab('panel-recall');
       // Mở thẳng chế độ Ẩn toàn bộ & Đọc/Gõ thuộc lòng để khảo đúng nội dung vừa nhập
@@ -7378,10 +7411,22 @@
     }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => { soundClick(); switchTab(btn.dataset.tab); });
+      btn.addEventListener('click', () => {
+        soundClick();
+        if ((btn.dataset.tab === 'panel-recall' || btn.dataset.tab === 'panel-quiz') && !syncCustomLessonIfChanged(true)) return;
+        switchTab(btn.dataset.tab);
+      });
     });
-    document.getElementById('btn-quick-recall')?.addEventListener('click', () => { soundClick(); switchTab('panel-recall'); });
-    document.getElementById('btn-quick-quiz')?.addEventListener('click', () => { soundClick(); switchTab('panel-quiz'); });
+    document.getElementById('btn-quick-recall')?.addEventListener('click', () => {
+      soundClick();
+      if (!syncCustomLessonIfChanged(true)) return;
+      switchTab('panel-recall');
+    });
+    document.getElementById('btn-quick-quiz')?.addEventListener('click', () => {
+      soundClick();
+      if (!syncCustomLessonIfChanged(true)) return;
+      switchTab('panel-quiz');
+    });
 
     document.querySelectorAll('.sub-tab').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -7412,13 +7457,24 @@
         state.currentLesson.matching = built.matching;
         syncKeywordsAcrossModes();
       } else {
+        state.isDraftNew = false;
         loadLesson(built);
       }
       showToast('Đã tách từ khóa & tạo đề trắc nghiệm đã xáo trộn!');
     });
 
-    document.getElementById('btn-go-recall').addEventListener('click', () => { soundClick(); switchTab('panel-recall'); startTimer(); });
-    document.getElementById('btn-to-quiz').addEventListener('click', () => { soundClick(); switchTab('panel-quiz'); startTimer(); });
+    document.getElementById('btn-go-recall').addEventListener('click', () => {
+      soundClick();
+      if (!syncCustomLessonIfChanged(true)) return;
+      switchTab('panel-recall');
+      startTimer();
+    });
+    document.getElementById('btn-to-quiz').addEventListener('click', () => {
+      soundClick();
+      if (!syncCustomLessonIfChanged(true)) return;
+      switchTab('panel-quiz');
+      startTimer();
+    });
     document.getElementById('btn-tts-lesson').addEventListener('click', (e) => speakVietnamese(state.currentLesson.text, e.currentTarget));
     document.getElementById('btn-check-cloze').addEventListener('click', checkCloze);
     document.getElementById('btn-reset-cloze').addEventListener('click', () => { soundClick(); initCloze(); resetTimer(true); });
@@ -7588,7 +7644,11 @@
       soundClick();
       const ta = document.getElementById('lesson-text-input');
       const isCurrentlyHidden = ta.style.display === 'none';
-      setLessonEditMode(isCurrentlyHidden);
+      if (!isCurrentlyHidden && ta.value.trim().length >= 20) {
+        syncCustomLessonIfChanged(false);
+      } else {
+        setLessonEditMode(isCurrentlyHidden);
+      }
     });
     document.getElementById('btn-apply-quiz-cfg').addEventListener('click', () => {
       soundSuccess();
