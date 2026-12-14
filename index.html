@@ -1564,10 +1564,10 @@
         </div>
         <div class="guide-step">
           <strong>Bước 3: Tự khảo bài tại nhà (Tab 2 – Khảo bài)</strong>
-          Bấm <strong>🚀 Khảo bài ngay</strong>. Em có thể chọn:
+          Bấm <strong>🚀 Khảo bài ngay</strong> (nội dung mới nhập sẽ được tự động lưu). Em có thể chọn:
           <ul style="margin:4px 0 0 18px; padding:0;">
-            <li><strong>Ẩn từ khóa &amp; Điền lại:</strong> Điền từ còn thiếu vào ô trống (nên bật <em>Tự chấm không dấu</em> khi gõ nhanh trên điện thoại; quên từ nào bấm <strong>💡</strong> để xem gợi ý).</li>
-            <li><strong>Ẩn toàn bộ &amp; Đọc/Gõ thuộc lòng:</strong> Che toàn bộ bài để tự nhớ lại, gõ hoặc đọc bằng micro rồi bấm <strong>✅ Chấm điểm</strong>.</li>
+            <li><strong>Ẩn từ khóa &amp; Điền lại:</strong> Hệ thống tự phân tích và ẩn từ khóa trải đều theo từng đoạn/ý trong toàn bài (bật <em>Tự chấm không dấu</em> khi gõ nhanh trên điện thoại; bấm <strong>💡</strong> để xem gợi ý).</li>
+            <li><strong>Ẩn toàn bộ &amp; Đọc/Gõ thuộc lòng:</strong> Che toàn bộ bài để tự nhớ lại, gõ hoặc đọc bằng micro rồi bấm <strong>✅ Chấm điểm</strong>. Kết quả sẽ tô màu rõ từng từ: <span style="color:#15803D;font-weight:700;">Xanh (đúng)</span>, <span style="color:#DC2626;font-weight:700;">Đỏ (sai/thừa)</span> và <span style="color:#B45309;font-weight:700;">Vàng [thiếu: ...]</span>.</li>
           </ul>
         </div>
         <div class="guide-step">
@@ -5739,29 +5739,117 @@
     }
 
     // ====== 7. TÁCH TỪ KHÓA & SINH ĐỀ TỰ ĐỘNG (CÓ XÁO TRỘN) ======
-    function extractKeywordsFromText(text) {
-      const clean = text.trim();
-      const words = clean.replace(/[.,!?;:()"]/g, '').split(/\s+/).filter(w => w.length >= 2);
-      const stopWords = new Set([
-        'những', 'được', 'trong', 'của', 'như', 'với', 'cho', 'các', 'một', 'khi', 'này',
-        'vào', 'bằng', 'theo', 'giúp', 'hoặc', 'nhưng', 'cùng', 'làm', 'người', 'dùng',
-        'trên', 'dưới', 'gồm', 'từ', 'đến', 'để', 'và', 'là', 'có', 'cần', 'không', 'nên', 'thì'
-      ]);
-      const picked = [];
-      for (let i = 0; i < words.length - 1 && picked.length < 7; i++) {
+    const VN_STOP_WORDS = new Set([
+      'những', 'được', 'trong', 'của', 'như', 'với', 'cho', 'các', 'một', 'khi', 'này',
+      'vào', 'bằng', 'theo', 'giúp', 'hoặc', 'nhưng', 'cùng', 'làm', 'người', 'dùng',
+      'trên', 'dưới', 'gồm', 'từ', 'đến', 'để', 'và', 'là', 'có', 'cần', 'không', 'nên', 'thì',
+      'đối', 'về', 'tại', 'nhằm', 'mà', 'bị', 'đã', 'sẽ', 'đang', 'rất', 'nhiều', 'mỗi',
+      'nhau', 'cũng', 'vẫn', 'hơn', 'lại', 'việc', 'nào', 'cách', 'phần', 'tất', 'cả',
+      'hay', 'nếu', 'vì', 'do', 'qua', 'ra', 'lên', 'xuống', 'sau', 'trước', 'giữa',
+      'bên', 'ngoài', 'lúc', 'nơi', 'đây', 'đó', 'thế', 'nội', 'dung', 'bài', 'học',
+      'nhất', 'thể', 'số', 'với', 'bởi', 'nên', 'chỉ', 'phải', 'còn', 'đều', 'hầu', 'hết'
+    ]);
+
+    function splitBodySegments(text) {
+      const rawLines = text.trim().split(/\n+/).map(l => l.trim()).filter(Boolean);
+      let bodyLines = rawLines.filter(l => !/^\d+\.\s+/.test(l) && !/^[a-e]\)\s+/i.test(l));
+      if (!bodyLines.length) bodyLines = rawLines;
+      // Nếu chỉ có ít dòng nhưng chứa nhiều câu dài, tách tiếp theo câu để phân bổ đều
+      const segments = [];
+      bodyLines.forEach(line => {
+        const clean = line.replace(/^[\-+•◦\s]+/, '').trim();
+        const sents = clean.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(s => s.length >= 15);
+        if (sents.length > 1) {
+          sents.forEach(s => segments.push(s));
+        } else if (clean.length >= 10) {
+          segments.push(clean);
+        }
+      });
+      return segments.length ? segments : [text.trim()];
+    }
+
+    function extractBestKeywordFromSegment(seg, usedSet = new Set()) {
+      // Bỏ phần nhãn trước dấu ':' nếu ngắn (ví dụ "Bối cảnh lịch sử: ...")
+      let body = seg.replace(/^[\-+•◦\s]+/, '').trim();
+      const colonIdx = body.indexOf(':');
+      if (colonIdx > 0 && colonIdx <= 42 && body.slice(colonIdx + 1).trim().length >= 12) {
+        body = body.slice(colonIdx + 1).trim();
+      }
+      const hasUsed = (cand) => {
+        const low = cand.toLowerCase();
+        for (const u of usedSet) {
+          if (u.toLowerCase() === low || u.toLowerCase().includes(low) || low.includes(u.toLowerCase())) return true;
+        }
+        return false;
+      };
+
+      // Ưu tiên 1: Tên riêng viết hoa nhiều từ hoặc mốc năm (vd: La Mã, Ngô Quyền, 1789, 742 – 814)
+      const properMatches = body.match(/(?:[A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠƯẠ-Ỹ][a-zàáâãèéêìíòóôõùúăđĩũơưạ-ỹ-]+(?:\s+[A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠƯẠ-Ỹ][a-zàáâãèéêìíòóôõùúăđĩũơưạ-ỹ-]+)+|\b\d{3,4}(?:\s*[–-]\s*\d{3,4})?\b)/g) || [];
+      for (const m of properMatches) {
+        const cleanM = m.trim();
+        if (cleanM.length >= 3 && !hasUsed(cleanM)) return cleanM;
+      }
+
+      // Ưu tiên 2: Cụm 2 từ có nghĩa (không chứa từ dừng), ưu tiên cụm nằm từ giữa câu trở đi
+      const words = body.replace(/[.,!?;:()"'\[\]]/g, ' ').split(/\s+/).filter(Boolean);
+      const candidates = [];
+      for (let i = 0; i < words.length - 1; i++) {
         const w1 = words[i], w2 = words[i + 1];
-        if (!stopWords.has(w1.toLowerCase()) && !stopWords.has(w2.toLowerCase()) && w1.length >= 3 && w2.length >= 3) {
+        const l1 = w1.toLowerCase(), l2 = w2.toLowerCase();
+        if (w1.length >= 2 && w2.length >= 2 && !VN_STOP_WORDS.has(l1) && !VN_STOP_WORDS.has(l2)) {
           const phrase = w1 + ' ' + w2;
-          if (!picked.some(p => p.toLowerCase() === phrase.toLowerCase())) {
-            picked.push(phrase);
-            i += 2;
+          if (phrase.length >= 5 && !hasUsed(phrase)) {
+            candidates.push({ phrase, pos: i / Math.max(1, words.length - 1) });
           }
         }
       }
-      if (picked.length < 4) {
-        words.filter(w => !stopWords.has(w.toLowerCase()) && w.length >= 3).forEach(w => {
-          if (picked.length < 6 && !picked.some(p => p.toLowerCase() === w.toLowerCase())) picked.push(w);
-        });
+      if (candidates.length) {
+        // Chọn cụm ở khoảng giữa/sau câu để giữ ngữ cảnh đầu câu cho học sinh đọc hiểu
+        const midIdx = Math.floor(candidates.length * 0.5);
+        return candidates[midIdx].phrase;
+      }
+
+      // Ưu tiên 3: Từ đơn có nghĩa dài >= 4 ký tự
+      for (let i = Math.floor(words.length / 3); i < words.length; i++) {
+        const w = words[i];
+        if (w.length >= 4 && !VN_STOP_WORDS.has(w.toLowerCase()) && !hasUsed(w)) return w;
+      }
+      return null;
+    }
+
+    function extractKeywordsFromText(text) {
+      const segments = splitBodySegments(text);
+      const maxKws = Math.min(10, Math.max(4, segments.length));
+      const picked = [];
+      const used = new Set();
+
+      // Lấy đều trên toàn bộ các đoạn/ý/câu từ đầu đến cuối bài
+      const indices = [];
+      if (segments.length <= maxKws) {
+        for (let i = 0; i < segments.length; i++) indices.push(i);
+      } else {
+        for (let k = 0; k < maxKws; k++) {
+          indices.push(Math.floor((k * segments.length) / maxKws));
+        }
+      }
+
+      indices.forEach(idx => {
+        const kw = extractBestKeywordFromSegment(segments[idx], used);
+        if (kw) {
+          picked.push(kw);
+          used.add(kw);
+        }
+      });
+
+      // Nếu vẫn chưa đủ, quét thêm các đoạn còn lại
+      if (picked.length < Math.min(6, segments.length)) {
+        for (let i = 0; i < segments.length && picked.length < 8; i++) {
+          const kw = extractBestKeywordFromSegment(segments[i], used);
+          if (kw) {
+            picked.push(kw);
+            used.add(kw);
+          }
+        }
       }
       return picked;
     }
@@ -6232,22 +6320,81 @@
     }
 
     // ====== 9. KHẢO BÀI 1: ẨN TỪ KHÓA (CLOZE) ======
+    function buildWordBoundaryRegex(kw) {
+      return new RegExp('(?<![\\p{L}\\p{N}])(' + escapeRegExp(kw) + ')(?![\\p{L}\\p{N}])', 'iu');
+    }
+
     function initCloze() {
       const lesson = state.currentLesson;
       state.clozeItems = [];
-      let html = lesson.text;
 
-      const activeKws = lesson.keywords.slice(0, 6);
-      activeKws.forEach((kw) => {
-        const reg = new RegExp('(' + escapeRegExp(kw) + ')', 'i');
-        if (reg.test(html)) {
-          const idx = state.clozeItems.length;
-          state.clozeItems.push({ answer: kw, userVal: '', correct: null });
-          html = html.replace(reg, `@@BLANK_${idx}@@`);
-        }
+      const rawLines = lesson.text.split(/\n+/);
+      const isHeadingLine = (t) => /^\d+\.\s+/.test(t) || /^[a-e]\)\s+/i.test(t);
+
+      // Thu thập danh sách từ khóa ưu tiên từ lesson.keywords + bổ sung tự động để phủ đều các đoạn
+      const activeKws = (lesson.keywords && lesson.keywords.length ? lesson.keywords : []).slice();
+      const usedKws = new Set();
+      const maxBlanks = 10;
+
+      // Đếm số đoạn nội dung (không tính tiêu đề)
+      const bodyLineIndices = [];
+      rawLines.forEach((line, idx) => {
+        const t = line.trim();
+        if (t && !isHeadingLine(t)) bodyLineIndices.push(idx);
       });
 
-      html = formatLessonHTML(html);
+      // Xử lý từng dòng nội dung để phân bổ ô trống đều từ đầu tới cuối bài
+      const processedLines = rawLines.map((line, lineIdx) => {
+        const t = line.trim();
+        if (!t || isHeadingLine(t)) return line; // Giữ nguyên tiêu đề mục làm điểm tựa cho HS
+
+        // Tách phần nhãn trước dấu ':' (nếu có) để không ẩn nhầm tên mục
+        let prefix = '';
+        let body = line;
+        const cleanCheck = t.replace(/^[\-+•◦\s]+/, '');
+        const colonPos = line.indexOf(':');
+        if ((t.startsWith('- ') || t.startsWith('+ ') || line.startsWith('  +')) && colonPos > 0 && colonPos <= 46) {
+          prefix = line.slice(0, colonPos + 1);
+          body = line.slice(colonPos + 1);
+        }
+
+        // Nếu bài chỉ có 1–2 dòng dài (văn xuôi liền), tách theo câu để mỗi câu ẩn tối đa 1 ý
+        const sentences = body.split(/(?<=[.!?])\s+/);
+        if (sentences.length > 1 && bodyLineIndices.length <= 2) {
+          const outSents = sentences.map((sent) => {
+            if (state.clozeItems.length >= maxBlanks) return sent;
+            let chosen = activeKws.find(kw => !usedKws.has(kw) && buildWordBoundaryRegex(kw).test(sent));
+            if (!chosen) {
+              chosen = extractBestKeywordFromSegment(sent, usedKws);
+            }
+            if (chosen && buildWordBoundaryRegex(chosen).test(sent)) {
+              usedKws.add(chosen);
+              const idx = state.clozeItems.length;
+              state.clozeItems.push({ answer: chosen, userVal: '', correct: null });
+              return sent.replace(buildWordBoundaryRegex(chosen), `@@BLANK_${idx}@@`);
+            }
+            return sent;
+          });
+          return prefix + outSents.join(' ');
+        }
+
+        if (state.clozeItems.length >= maxBlanks) return line;
+
+        // Tìm từ khóa phù hợp trong đoạn này
+        let chosen = activeKws.find(kw => !usedKws.has(kw) && buildWordBoundaryRegex(kw).test(body));
+        if (!chosen) {
+          chosen = extractBestKeywordFromSegment(body, usedKws);
+        }
+        if (chosen && buildWordBoundaryRegex(chosen).test(body)) {
+          usedKws.add(chosen);
+          const idx = state.clozeItems.length;
+          state.clozeItems.push({ answer: chosen, userVal: '', correct: null });
+          return prefix + body.replace(buildWordBoundaryRegex(chosen), `@@BLANK_${idx}@@`);
+        }
+        return line;
+      });
+
+      let html = formatLessonHTML(processedLines.join('\n'));
       state.clozeItems.forEach((item, idx) => {
         const span = `
           <span class="blank-wrap">
@@ -6273,10 +6420,10 @@
       box.querySelectorAll('.hint-mini-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
           soundClick();
-          startTimer();
           showHintForBlank(Number(e.currentTarget.dataset.hint));
         });
       });
+
       document.getElementById('stat-recall').textContent = '0%';
     }
 
