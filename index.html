@@ -6524,10 +6524,21 @@
     }
 
     // ====== 10. KHẢO BÀI 2: ĐỌC / GÕ THUỘC LÒNG ======
+    function hideOralGradingResult() {
+      const diffBox = document.getElementById('oral-diff-box');
+      if (diffBox) {
+        diffBox.style.display = 'none';
+        diffBox.innerHTML = '';
+      }
+      const peekEl = document.getElementById('peek-content');
+      if (peekEl) peekEl.style.display = 'none';
+    }
+
     function initOral() {
       document.getElementById('oral-input').value = '';
       document.getElementById('oral-fill').style.width = '0%';
       document.getElementById('oral-percent').textContent = '0%';
+      hideOralGradingResult();
       const chips = document.getElementById('oral-kw-chips');
       chips.innerHTML = state.currentLesson.keywords.map((_, i) => `<span class="kw-chip" data-kw="${i}">Ý chính ${i + 1}: ?</span>`).join('');
     }
@@ -7553,6 +7564,7 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === panelId));
       document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === panelId));
+      if (panelId === 'panel-recall') hideOralGradingResult();
       if (panelId === 'panel-quiz') setTimeout(drawMatchLines, 60);
       if (panelId === 'panel-input') setTimeout(() => autoResizeTextarea(document.getElementById('lesson-text-input')), 30);
     }
@@ -7582,6 +7594,8 @@
         document.querySelectorAll('.sub-tab').forEach(b => b.classList.toggle('active', b.dataset.recall === mode));
         document.getElementById('recall-cloze-view').style.display = mode === 'cloze' ? 'block' : 'none';
         document.getElementById('recall-oral-view').style.display = mode === 'oral' ? 'block' : 'none';
+        hideOralGradingResult();
+        if (mode === 'cloze') initCloze();
       });
     });
 
@@ -7627,7 +7641,7 @@
     document.getElementById('btn-reset-cloze').addEventListener('click', () => { soundClick(); initCloze(); resetTimer(true); });
     document.getElementById('btn-grade-oral').addEventListener('click', gradeOral);
     document.getElementById('btn-clear-oral').addEventListener('click', () => { soundClick(); initOral(); });
-    document.getElementById('oral-input').addEventListener('input', () => startTimer());
+    document.getElementById('oral-input').addEventListener('input', () => { startTimer(); hideOralGradingResult(); });
     document.getElementById('toggle-peek-box').addEventListener('click', () => {
       soundClick();
       const el = document.getElementById('peek-content');
