@@ -6,23 +6,26 @@
   <title>Trợ Lý Khảo Bài Lịch Sử & Địa Lí 7 - Lớp 7A9 THCS Hồ Tùng Mậu</title>
   <style>
     :root {
-      --navy: #1E3A8A;
-      --navy-dark: #0F172A;
-      --teal: #0284C7;
-      --teal-light: #E0F2FE;
-      --amber: #D97706;
-      --amber-light: #FEF3C7;
+      --navy: #146C82;
+      --navy-dark: #0E4A59;
+      --teal: #209FBD;
+      --sky: #A6D9E5;
+      --teal-light: #E5F5F9;
+      --amber: #FFD468;
+      --amber-dark: #92400E;
+      --amber-light: #FFF6DC;
       --green: #15803D;
       --green-light: #DCFCE7;
-      --red: #DC2626;
-      --red-light: #FEE2E2;
-      --bg: #F8FAFC;
+      --red: #FD617D;
+      --red-dark: #BE123C;
+      --red-light: #FFF0F3;
+      --bg: #F3F9FB;
       --card: #FFFFFF;
       --text: #0F172A;
       --muted: #475569;
-      --border: #CBD5E1;
+      --border: #C5E3EB;
       --radius: 16px;
-      --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+      --shadow: 0 4px 18px rgba(32, 159, 189, 0.08);
       --lesson-font-size: 14px;
     }
 
@@ -52,13 +55,13 @@
 
     /* Header */
     .app-header {
-      background: linear-gradient(135deg, var(--navy) 0%, #0F4C81 100%);
+      background: linear-gradient(135deg, #209FBD 0%, #146C82 100%);
       color: #fff;
       padding: 14px 18px;
       position: sticky;
       top: 0;
       z-index: 50;
-      box-shadow: 0 4px 14px rgba(16, 35, 64, 0.22);
+      box-shadow: 0 4px 14px rgba(32, 159, 189, 0.24);
     }
 
     .header-inner {
@@ -148,7 +151,7 @@
 
     .stat-box {
       background: var(--card);
-      border: 1px solid #E2E8F0;
+      border: 1px solid #D5ECF2;
       border-radius: 12px;
       padding: 10px 12px;
       text-align: center;
@@ -197,7 +200,7 @@
       border-color: var(--teal);
       background: var(--teal-light);
       color: var(--navy);
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.16);
+      box-shadow: 0 4px 12px rgba(32, 159, 189, 0.20);
     }
 
     .tab-num {
@@ -229,7 +232,7 @@
     .card {
       background: var(--card);
       border-radius: var(--radius);
-      border: 1px solid #E2E8F0;
+      border: 1px solid #D5ECF2;
       box-shadow: var(--shadow);
       padding: 18px;
       margin-bottom: 16px;
@@ -259,7 +262,7 @@
       color: var(--teal);
     }
 
-    .pill.amber { background: var(--amber-light); color: #B45309; }
+    .pill.amber { background: var(--amber-light); color: #92400E; border: 1px solid #FDE68A; }
     .pill.green { background: var(--green-light); color: var(--green); }
 
     /* Sample Lessons Grid */
@@ -283,11 +286,11 @@
       gap: 6px;
     }
 
-    .sample-card:hover { border-color: var(--teal); background: #F0F9FF; }
+    .sample-card:hover { border-color: var(--teal); background: var(--teal-light); }
     .sample-card.selected {
       border-color: var(--teal);
       background: var(--teal-light);
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.15);
+      box-shadow: 0 4px 12px rgba(32, 159, 189, 0.18);
     }
 
     .sample-subject { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--teal); }
@@ -316,11 +319,11 @@
     }
 
     .drop-zone {
-      border: 2px dashed #94A3B8;
+      border: 2px dashed var(--sky);
       border-radius: 14px;
       padding: 18px;
       text-align: center;
-      background: #F8FAFC;
+      background: #F7FCFD;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -350,8 +353,8 @@
       left: 0;
       right: 0;
       height: 4px;
-      background: #38BDF8;
-      box-shadow: 0 0 12px #38BDF8;
+      background: #209FBD;
+      box-shadow: 0 0 12px #A6D9E5;
       top: 0;
       display: none;
       animation: scanMove 1.2s linear infinite;
@@ -383,7 +386,7 @@
       padding: 14px;
       border-radius: 12px;
       background: #F8FAFC;
-      border: 1px solid #E2E8F0;
+      border: 1px solid #D5ECF2;
     }
 
     .kw-toggle-list {
@@ -447,7 +450,7 @@
     .btn-amber { background: var(--amber); color: #1E293B; }
     .btn-green { background: var(--green); color: #fff; }
     .btn-outline { background: #fff; color: var(--navy); border: 1.5px solid var(--border); }
-    .btn-danger { background: var(--red-light); color: var(--red); border: 1px solid #FCA5A5; }
+    .btn-danger { background: var(--red-light); color: var(--red-dark); border: 1px solid #FDA4AF; }
     .btn:hover { filter: brightness(0.96); }
 
     .btn-row {
@@ -477,13 +480,13 @@
       cursor: pointer;
     }
 
-    .sub-tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .sub-tab.active { background: var(--teal); color: #fff; border-color: var(--teal); box-shadow: 0 2px 8px rgba(32, 159, 189, 0.22); }
 
     .formatted-lesson, .cloze-passage {
       font-size: var(--lesson-font-size);
       line-height: 1.65;
       background: #F8FAFC;
-      border: 1px solid #E2E8F0;
+      border: 1px solid #D5ECF2;
       border-radius: 14px;
       padding: 14px 16px;
       color: var(--text);
@@ -496,9 +499,9 @@
     .fmt-h1 {
       font-weight: 800;
       font-size: calc(var(--lesson-font-size) + 1px);
-      color: #1E3A8A;
-      background: #EFF6FF;
-      border-left: 4px solid #0284C7;
+      color: #146C82;
+      background: #E5F5F9;
+      border-left: 4px solid #209FBD;
       padding: 6px 10px;
       border-radius: 0 8px 8px 0;
       margin: 12px 0 6px;
@@ -509,7 +512,7 @@
     .fmt-h2 {
       font-weight: 800;
       font-size: var(--lesson-font-size);
-      color: #0369A1;
+      color: #209FBD;
       margin: 10px 0 4px;
       padding-left: 4px;
       text-align: left;
@@ -665,7 +668,7 @@
     }
 
     .progress-track { flex: 1; height: 14px; border-radius: 999px; background: #E2E8F0; overflow: hidden; }
-    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--teal), var(--green)); transition: width 0.35s ease; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #A6D9E5, #209FBD); transition: width 0.35s ease; }
 
     .kw-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .kw-chip { padding: 5px 10px; border-radius: 8px; font-size: 0.84rem; font-weight: 700; background: #E2E8F0; color: var(--muted); }
@@ -840,7 +843,7 @@
       padding: 10px 12px;
       border-radius: 10px;
       background: #fff;
-      border: 1px solid #E2E8F0;
+      border: 1px solid #D5ECF2;
       font-size: var(--lesson-font-size);
       line-height: 1.8;
     }
@@ -897,7 +900,7 @@
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #E2E8F0; }
-    th { background: #F8FAFC; color: var(--navy); font-weight: 800; }
+    th { background: #E5F5F9; color: var(--navy); font-weight: 800; }
 
     .btn-cta {
       min-height: 50px;
@@ -973,7 +976,7 @@
       margin-bottom: 14px;
       border-radius: 12px;
       background: #F8FAFC;
-      border: 1px solid #E2E8F0;
+      border: 1px solid #D5ECF2;
     }
 
     .quiz-config-item {
@@ -1129,7 +1132,7 @@
     .guide-modal-header {
       position: sticky;
       top: 0;
-      background: linear-gradient(135deg, var(--navy) 0%, #0369A1 100%);
+      background: linear-gradient(135deg, #209FBD 0%, #146C82 100%);
       color: #FFFFFF;
       padding: 14px 18px;
       display: flex;
