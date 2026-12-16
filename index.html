@@ -1331,6 +1331,10 @@
               <div class="api-key-row" style="margin-top:6px;">
                 <input type="password" id="gemini-api-key" placeholder="Gemini API Key (tùy chọn để quét ảnh thật)">
                 <button class="btn btn-outline btn-sm" id="btn-save-apikey" type="button">💾 Lưu</button>
+                <button class="btn btn-danger btn-sm" id="btn-clear-apikey" type="button" title="Xóa API Key khỏi trình duyệt">🗑️ Xóa</button>
+              </div>
+              <div style="font-size:0.75rem; color:#92400E; background:var(--amber-light); border:1px solid #FDE68A; border-radius:8px; padding:6px 8px; margin-top:6px; line-height:1.4;">
+                ⚠️ <strong>Lưu ý bảo mật:</strong> Key được lưu trên trình duyệt của máy này. Không dùng Key quan trọng trên máy dùng chung ở lớp/trường; hãy bấm <strong>Xóa</strong> sau khi dùng xong.
               </div>
             </details>
           </div>
@@ -5659,17 +5663,28 @@
         const b = document.getElementById(id);
         if (b) b.disabled = !state.history.length;
       });
+      const avgPill = document.getElementById('hist-avg-pill');
       if (!state.history.length) {
+        if (avgPill) avgPill.textContent = 'TB: --';
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">Chưa có lượt làm bài nào được lưu. Hãy làm Khảo bài hoặc Trắc nghiệm và bấm Chấm điểm!</td></tr>';
         return;
       }
-      let sum10 = 0, cnt10 = 0;
+      let sumPct = 0, cntAll = 0;
       state.history.forEach(row => {
-        const m = String(row.result).match(/(\d+(?:\.\d+)?)\/10\s*đ/);
-        if (m) { sum10 += parseFloat(m[1]); cnt10++; }
+        const resStr = String(row.result || '');
+        const m10 = resStr.match(/(\d+(?:\.\d+)?)\/10\s*đ/);
+        const mPct = resStr.match(/(\d+(?:\.\d+)?)%/);
+        if (m10) { sumPct += parseFloat(m10[1]) * 10; cntAll++; }
+        else if (mPct) { sumPct += parseFloat(mPct[1]); cntAll++; }
       });
-      const avgPill = document.getElementById('hist-avg-pill');
-      if (avgPill) avgPill.textContent = cnt10 ? `TB: ${(sum10 / cnt10).toFixed(1)}/10 đ` : 'TB: --';
+      if (avgPill) {
+        if (cntAll) {
+          const avgP = sumPct / cntAll;
+          avgPill.textContent = `TB: ${(avgP / 10).toFixed(1)}/10 đ (${Math.round(avgP)}%)`;
+        } else {
+          avgPill.textContent = 'TB: --';
+        }
+      }
 
       tbody.innerHTML = state.history.map(row => `
         <tr>
@@ -5857,6 +5872,39 @@
       return picked;
     }
 
+    function stripFormattingMarkers(raw) {
+      if (!raw) return '';
+      return String(raw)
+        .replace(/\*\*|__|`/g, '')
+        .split(/\n+/)
+        .map(line => line.replace(/^\s*(?:\d+[.)]\s*|[-•+*]\s+|#+\s*)/, '').trim())
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    const CUSTOM_LESSONS_KEY = 'khao_bai_7a9_custom_lessons_v1';
+    const LAST_LESSON_KEY = 'khao_bai_7a9_last_lesson_v1';
+
+    function loadSavedCustomLessons() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_LESSONS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) { return []; }
+    }
+
+    function saveCustomLessonToStorage(lesson) {
+      if (!lesson || !lesson.id) return;
+      try {
+        localStorage.setItem(LAST_LESSON_KEY, lesson.id);
+        if (String(lesson.id).startsWith('custom-')) {
+          const list = loadSavedCustomLessons().filter(x => x && x.id !== lesson.id && x.text !== lesson.text);
+          list.unshift(lesson);
+          localStorage.setItem(CUSTOM_LESSONS_KEY, JSON.stringify(list.slice(0, 15)));
+        }
+      } catch (e) {}
+    }
+
     function buildLessonFromText(title, text, baseLesson = null, customKeywords = null) {
       if (baseLesson && baseLesson.text.trim() === text.trim()) {
         const cloned = JSON.parse(JSON.stringify(baseLesson));
@@ -5865,8 +5913,9 @@
         return cloned;
       }
       const clean = text.trim();
-      const sentences = clean.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(s => s.length > 12);
-      const picked = (customKeywords && customKeywords.length) ? customKeywords.slice() : extractKeywordsFromText(clean);
+      const plain = stripFormattingMarkers(clean);
+      const sentences = plain.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(s => s.length > 12);
+      const picked = (customKeywords && customKeywords.length) ? customKeywords.slice() : extractKeywordsFromText(plain);
 
       const mcqs = picked.slice(0, 2).map((kw, idx) => {
         const sent = sentences.find(s => new RegExp(escapeRegExp(kw), 'i').test(s)) || sentences[idx % Math.max(1, sentences.length)] || clean;
@@ -5982,10 +6031,14 @@
         soundClick();
         const nextVal = e.target.value;
         confirmIfQuizInProgress(() => {
-          const found = SAMPLE_LESSONS.find(l => l.id === nextVal);
-          if (found) {
-            loadLesson(buildLessonFromText(found.title, found.text, found));
-            showToast('Đã nạp: ' + found.title);
+          const foundSample = SAMPLE_LESSONS.find(l => l.id === nextVal);
+          const foundCustom = !foundSample ? loadSavedCustomLessons().find(l => l.id === nextVal) : null;
+          if (foundSample) {
+            loadLesson(buildLessonFromText(foundSample.title, foundSample.text, foundSample));
+            showToast('Đã nạp: ' + foundSample.title);
+          } else if (foundCustom) {
+            loadLesson(foundCustom);
+            showToast('Đã nạp bài tự tạo: ' + foundCustom.title);
           }
           prevLesson = nextVal;
         }, () => {
@@ -5999,8 +6052,15 @@
       const subjList = getSubjectLessons();
       const list = chap === 'Tất cả các chương' ? subjList : subjList.filter(l => l.chapter === chap);
       const lesSel = document.getElementById('lesson-select');
-      lesSel.innerHTML = list.map(l => `<option value="${l.id}">${l.title}</option>`).join('');
-      if (state.currentLesson && list.some(l => l.id === state.currentLesson.id)) {
+      let htmlOpts = list.map(l => `<option value="${l.id}">${l.title}</option>`).join('');
+      const savedCustoms = loadSavedCustomLessons();
+      if (savedCustoms.length) {
+        htmlOpts += `<optgroup label="📝 Bài tự tạo đã lưu">` +
+          savedCustoms.map(c => `<option value="${c.id}">${c.title}</option>`).join('') +
+          `</optgroup>`;
+      }
+      lesSel.innerHTML = htmlOpts;
+      if (state.currentLesson && (list.some(l => l.id === state.currentLesson.id) || savedCustoms.some(c => c.id === state.currentLesson.id))) {
         lesSel.value = state.currentLesson.id;
       }
     }
@@ -6132,7 +6192,7 @@
       const dndTarget = Number(document.getElementById('cfg-dnd-count')?.value ?? 1);
       const fillTarget = Number(document.getElementById('cfg-fill-count')?.value ?? 1);
 
-      const clean = lesson.text.trim();
+      const clean = stripFormattingMarkers(lesson.text);
       const sentences = clean
         .split(/(?<=[.!?])\s+|\n+/)
         .map(x => x.replace(/^[\-+•◦\s]+/, '').trim())
@@ -6179,21 +6239,41 @@
         idx++;
       }
 
-      // Phần B: tối đa 10 câu Đúng/Sai
+      // Phần B: tối đa 10 câu Đúng/Sai (biến đổi dữ kiện thực tế thay vì mẫu rập khuôn)
+      const makeFalseFromSentence = (rawSent, kw) => {
+        const s = stripFormattingMarkers(rawSent);
+        const yearMatch = s.match(/\b(1\d{3}|20\d{2}|[4-9]\d{2})\b/);
+        if (yearMatch) {
+          const origNum = parseInt(yearMatch[1], 10);
+          const fakeNum = origNum + ((origNum % 2 === 0) ? 15 : -12);
+          return s.replace(yearMatch[1], String(fakeNum));
+        }
+        const altKw = poolKws.find(k => k.toLowerCase() !== (kw || '').toLowerCase() && !s.toLowerCase().includes(k.toLowerCase()));
+        if (kw && altKw && new RegExp(escapeRegExp(kw), 'i').test(s)) {
+          return s.replace(new RegExp(escapeRegExp(kw), 'i'), altKw);
+        }
+        if (/\b(là|có|được|giúp|góp phần|dẫn tới|tạo)\b/i.test(s)) {
+          return s.replace(/\b(là|có|được|giúp|góp phần|dẫn tới|tạo)\b/i, (m) => m.toLowerCase() === 'là' ? 'không phải là' : 'không ' + m.toLowerCase());
+        }
+        return 'Không có nội dung nào trong bài nhắc đến ' + (kw || 'vấn đề này') + '.';
+      };
+
       const trueFalse = lesson.trueFalse.slice(0, tfTarget);
       let tfIdx = 0;
+      const usedTfQ = new Set(trueFalse.map(t => t.q));
       while (trueFalse.length < tfTarget && sentences.length) {
         const isTrue = tfIdx % 2 === 0;
         const vp = validPairs[tfIdx % Math.max(1, validPairs.length)];
-        const sent = vp ? vp.sent : sentences[tfIdx % sentences.length];
-        const kw = vp ? vp.kw : 'kiến thức trọng tâm';
-        trueFalse.push({
-          q: isTrue
-            ? sent
-            : ('Theo nội dung bài học, "' + kw + '" hoàn toàn không được đề cập hoặc không có vai trò gì.'),
-          answer: isTrue
-        });
+        const rawSent = vp ? vp.sent : sentences[tfIdx % sentences.length];
+        const sent = stripFormattingMarkers(rawSent);
+        const kw = vp ? vp.kw : '';
+        const qText = isTrue ? sent : makeFalseFromSentence(sent, kw);
+        if (!usedTfQ.has(qText) || tfIdx > sentences.length * 2) {
+          usedTfQ.add(qText);
+          trueFalse.push({ q: qText, answer: isTrue });
+        }
         tfIdx++;
+        if (tfIdx > 40) break;
       }
 
       // Phần C: 1-3 câu ghép nối (mỗi câu 4 ý)
@@ -6292,6 +6372,8 @@
       initCloze();
       initOral();
       initQuiz();
+      saveCustomLessonToStorage(state.currentLesson);
+      populateLessonDropdown();
       resetTimer(false);
     }
 
@@ -6570,7 +6652,7 @@
       }
 
       // So sánh từng từ theo thứ tự (LCS) bằng cặp { raw, norm } để không lệch chỉ số khi có dấu gạch ngang (–, -)
-      const origRawTokens = state.currentLesson.text.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
+      const origRawTokens = stripFormattingMarkers(state.currentLesson.text).replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
       const userRawTokens = rawUser.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
       const origPairs = origRawTokens.map(raw => ({ raw, norm: normalizeVN(raw, true) })).filter(p => p.norm);
       const userPairs = userRawTokens.map(raw => ({ raw, norm: normalizeVN(raw, true) })).filter(p => p.norm);
@@ -6666,9 +6748,7 @@
         `;
       }
 
-      const pct = origTokens.length ? Math.min(100, Math.round((matchedWords / origTokens.length) * 100)) : 0;
-
-      // Đồng thời kiểm tra các từ khóa trọng tâm để hiển thị thẻ gợi ý bên dưới
+      // Kiểm tra từ khóa trọng tâm & độ phủ ý (giúp học sinh diễn đạt bằng lời của mình vẫn được ghi nhận)
       const kws = state.currentLesson.keywords || [];
       let kwHits = 0;
       document.getElementById('oral-kw-chips').innerHTML = kws.map((kw, i) => {
@@ -6677,15 +6757,25 @@
         return `<span class="kw-chip ${matched ? 'hit' : ''}">${matched ? '✅ ' + kw : '⬜ Ý chính ' + (i + 1) + ' (chưa nêu)'}</span>`;
       }).join('');
 
+      const wordPct = origTokens.length ? (matchedWords / origTokens.length) * 100 : 0;
+      const kwPct = kws.length ? (kwHits / kws.length) * 100 : wordPct;
+      const origContentSet = new Set(origPairs.map(p => p.norm).filter(w => w.length >= 3));
+      const userContentSet = new Set(userPairs.map(p => p.norm).filter(w => w.length >= 3));
+      let bagHits = 0;
+      origContentSet.forEach(w => { if (userContentSet.has(w)) bagHits++; });
+      const bagPct = origContentSet.size ? (bagHits / origContentSet.size) * 100 : wordPct;
+      const semanticPct = kwPct * 0.55 + bagPct * 0.45;
+      const pct = Math.min(100, Math.round(Math.max(wordPct, wordPct * 0.45 + semanticPct * 0.55)));
+
       pauseTimer();
       document.getElementById('oral-fill').style.width = pct + '%';
-      document.getElementById('oral-percent').textContent = `${pct}% (${matchedWords}/${origTokens.length} từ)`;
+      document.getElementById('oral-percent').textContent = `${pct}% (Ý chính: ${kwHits}/${kws.length} • Từ: ${matchedWords}/${origTokens.length})`;
       document.getElementById('stat-recall').textContent = pct + '%';
-      saveHistoryEntry('Khảo bài (Đọc/Gõ)', `${pct}% (${matchedWords}/${origTokens.length} từ)`);
+      saveHistoryEntry('Khảo bài (Đọc/Gõ)', `${pct}% (${kwHits}/${kws.length} ý chính)`);
 
-      if (pct >= 80) { soundWin(); showToast(`Tuyệt vời! Em đạt độ chính xác ${pct}% (${matchedWords}/${origTokens.length} từ)!`); }
-      else if (pct > 0) { soundSuccess(); showToast(`Độ chính xác đạt ${pct}% (${matchedWords}/${origTokens.length} từ). Thử bổ sung thêm nhé!`); }
-      else { soundError(); showToast(`Chưa khớp từ nào với nội dung gốc (0%). Em xem lại bài rồi thử lại nhé!`); }
+      if (pct >= 80) { soundWin(); showToast(`Tuyệt vời! Em đạt ${pct}% (đủ ${kwHits}/${kws.length} ý chính)!`); }
+      else if (pct > 0) { soundSuccess(); showToast(`Đạt ${pct}% (${kwHits}/${kws.length} ý chính, khớp ${matchedWords}/${origTokens.length} từ). Thử bổ sung thêm nhé!`); }
+      else { soundError(); showToast(`Chưa khớp ý hoặc từ nào với nội dung gốc (0%). Em xem lại bài rồi thử lại nhé!`); }
     }
 
     // ====== 11. TRẮC NGHIỆM 5 DẠNG ======
@@ -7122,8 +7212,22 @@
     }
 
     function checkQuiz() {
-      state.quizChecked = true;
       const lesson = state.currentLesson;
+      const setsPre = lesson.matchingSets || [lesson.matching];
+      const dndPre = lesson.dndSets || [];
+      const fillPre = lesson.fillSets || [];
+      const answeredCount =
+        Object.keys(state.mcqAnswers || {}).length +
+        Object.keys(state.tfAnswers || {}).length +
+        setsPre.reduce((s, _, sIdx) => s + Object.keys((state.matchPairs && state.matchPairs[sIdx]) || {}).length, 0) +
+        dndPre.reduce((s, _, dIdx) => s + Object.values((state.dndAnswers && state.dndAnswers[dIdx]) || {}).filter(v => v && v.word).length, 0) +
+        fillPre.reduce((s, _, fIdx) => s + Object.values((state.fillAnswers && state.fillAnswers[fIdx]) || {}).filter(v => String(v || '').trim()).length, 0);
+      if (answeredCount === 0) {
+        soundError();
+        showToast('Em chưa làm câu nào! Hãy chọn ít nhất 1 câu trả lời trước khi nộp bài nhé.');
+        return;
+      }
+      state.quizChecked = true;
       const sets = lesson.matchingSets || [lesson.matching];
       const dndSets = lesson.dndSets || [];
       const fillSets = lesson.fillSets || [];
@@ -7348,7 +7452,10 @@
       if (prev) prev.style.display = 'none';
       const micBox = document.getElementById('mic-help-box');
       if (micBox) micBox.style.display = 'none';
-      showToast('Đã xóa trắng khung! Hãy gõ, chụp ảnh hoặc đọc nội dung mới.');
+      state.allKeywords = [];
+      state.selectedKeywords = [];
+      renderKeywordSelector();
+      showToast('Đã xóa trắng khung và từ khóa cũ! Hãy gõ, chụp ảnh hoặc đọc nội dung mới.');
     });
 
     document.getElementById('btn-pick-photo').addEventListener('click', () => {
@@ -7381,7 +7488,13 @@
         if (key) localStorage.setItem(API_KEY_STORAGE, key);
         else localStorage.removeItem(API_KEY_STORAGE);
       } catch (e) {}
-      showToast(key ? 'Đã lưu Gemini API Key vào máy!' : 'Đã xóa API Key khỏi máy.');
+      showToast(key ? 'Đã lưu Gemini API Key vào trình duyệt máy này!' : 'Đã xóa API Key khỏi máy.');
+    });
+    document.getElementById('btn-clear-apikey')?.addEventListener('click', () => {
+      soundClick();
+      document.getElementById('gemini-api-key').value = '';
+      try { localStorage.removeItem(API_KEY_STORAGE); } catch (e) {}
+      showToast('Đã xóa Gemini API Key khỏi trình duyệt.');
     });
 
     document.getElementById('btn-run-ocr').addEventListener('click', async () => {
@@ -7523,8 +7636,20 @@
       const inp = document.getElementById('new-kw-input');
       const kw = inp.value.trim();
       if (!kw) return;
-      if (!state.allKeywords.includes(kw)) state.allKeywords.push(kw);
-      if (!state.selectedKeywords.includes(kw)) state.selectedKeywords.push(kw);
+      const kwNorm = normalizeVN(kw, false);
+      if (state.allKeywords.some(k => normalizeVN(k, false) === kwNorm)) {
+        soundError();
+        showToast('Từ khóa "' + kw + '" đã có trong danh sách!');
+        return;
+      }
+      const lessonTxt = (document.getElementById('lesson-text-input')?.value || state.currentLesson?.text || '').trim();
+      if (lessonTxt && !normalizeVN(lessonTxt, true).includes(normalizeVN(kw, true))) {
+        soundError();
+        showToast('Từ khóa "' + kw + '" không có trong nội dung bài học!');
+        return;
+      }
+      state.allKeywords.push(kw);
+      state.selectedKeywords.push(kw);
       inp.value = '';
       syncKeywordsAcrossModes();
       showToast('Đã thêm từ khóa: ' + kw);
@@ -7844,8 +7969,11 @@
     });
     document.getElementById('btn-clear-history').addEventListener('click', () => {
       soundClick();
+      if (!confirm('Em có chắc muốn xóa toàn bộ lịch sử làm bài không?')) return;
       state.history = [];
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      const sr = document.getElementById('stat-recall'); if (sr) sr.textContent = '0%';
+      const sq = document.getElementById('stat-quiz'); if (sq) sq.textContent = '0/0';
       renderHistory();
       showToast('Đã xóa lịch sử luyện tập.');
     });
@@ -7853,9 +7981,23 @@
     window.addEventListener('resize', drawMatchLines);
     window.addEventListener('orientationchange', () => setTimeout(drawMatchLines, 120));
 
-    // Khởi tạo v2
+    // Khởi tạo v2 (khôi phục bài học gần nhất, kể cả bài tự tạo)
     initChapterFilter();
-    loadLesson(buildLessonFromText(SAMPLE_LESSONS[0].title, SAMPLE_LESSONS[0].text, SAMPLE_LESSONS[0]));
+    (function restoreInitialLesson() {
+      let restored = null;
+      try {
+        const lastId = localStorage.getItem(LAST_LESSON_KEY);
+        if (lastId) {
+          const customFound = loadSavedCustomLessons().find(c => c && c.id === lastId);
+          if (customFound) restored = customFound;
+          else {
+            const sampleFound = SAMPLE_LESSONS.find(s => s.id === lastId);
+            if (sampleFound) restored = buildLessonFromText(sampleFound.title, sampleFound.text, sampleFound);
+          }
+        }
+      } catch (e) {}
+      loadLesson(restored || buildLessonFromText(SAMPLE_LESSONS[0].title, SAMPLE_LESSONS[0].text, SAMPLE_LESSONS[0]));
+    })();
     loadHistory();
 
     (function initGuideModal() {
