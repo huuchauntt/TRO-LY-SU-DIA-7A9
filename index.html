@@ -5630,10 +5630,11 @@
       renderTimer();
     }
 
-    function pauseTimer(manual = false) {
+    function pauseTimer() {
       clearInterval(state.timerHandle);
       state.timerRunning = false;
-      if (manual) state.timerManualPause = true;
+      // Đã dừng thì chỉ chạy lại khi bấm ▶️ hoặc bắt đầu lượt mới (Làm lại / sang tab khảo bài, trắc nghiệm)
+      state.timerManualPause = true;
       renderTimer();
     }
 
@@ -6261,7 +6262,11 @@
 
       // Phần A: tối đa 10 câu (ưu tiên câu mẫu biên soạn sẵn, sau đó sinh từ câu văn chứa đúng từ khóa)
       const mcqs = lesson.mcqs.filter(m => m.options && m.options.length >= 2).slice(0, mcqTarget);
-      const usedMcqMasked = new Set(mcqs.map(m => normalizeVN(m.q, true)));
+      const mcqCore = (q) => {
+        const quoted = String(q || '').match(/"([^"]+)"/);
+        return normalizeVN(quoted ? quoted[1] : q, true);
+      };
+      const usedMcqMasked = new Set(mcqs.map(m => mcqCore(m.q)));
       let idx = 0;
       let guardMcq = 0;
       while (mcqs.length < mcqTarget && validPairs.length && guardMcq < validPairs.length * 3) {
@@ -6271,10 +6276,9 @@
         const masked = vp.sent.replace(new RegExp(escapeRegExp(vp.kw), 'i'), '_____');
         const qText = 'Chọn từ/cụm từ đúng điền vào chỗ trống: "' + masked + '"';
         // Không lặp lại cùng một câu hỏi/nội dung đã có trong đề
-        if (usedMcqMasked.has(normalizeVN(qText, true)) || usedMcqMasked.has(normalizeVN(masked, true))) continue;
+        if (usedMcqMasked.has(normalizeVN(masked, true))) continue;
         const distractors = shuffleArray(poolKws.filter(x => x.toLowerCase() !== vp.kw.toLowerCase())).slice(0, 3);
         if (!distractors.length) continue;
-        usedMcqMasked.add(normalizeVN(qText, true));
         usedMcqMasked.add(normalizeVN(masked, true));
         mcqs.push(shuffleMcqOptions({
           q: qText,
@@ -7856,7 +7860,7 @@
     document.getElementById('btn-check-cloze').addEventListener('click', checkCloze);
     document.getElementById('btn-reset-cloze').addEventListener('click', () => { soundClick(); initCloze(); resetTimer(true); });
     document.getElementById('btn-grade-oral').addEventListener('click', gradeOral);
-    document.getElementById('btn-clear-oral').addEventListener('click', () => { soundClick(); initOral(); });
+    document.getElementById('btn-clear-oral').addEventListener('click', () => { soundClick(); initOral(); startTimer(true); });
     document.getElementById('oral-input').addEventListener('input', () => { startTimer(); hideOralGradingResult(); });
     document.getElementById('toggle-peek-box').addEventListener('click', () => {
       soundClick();
