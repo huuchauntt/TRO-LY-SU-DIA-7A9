@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://trolysudia7a9.vercel.app/sitemap.xml
