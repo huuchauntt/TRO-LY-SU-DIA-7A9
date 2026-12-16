@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Trợ Lý Khảo Bài Lịch Sử & Địa Lí 7 - Lớp 7A9 THCS Hồ Tùng Mậu</title>
   <style>
     :root {
@@ -264,6 +264,7 @@
 
     .pill.amber { background: var(--amber-light); color: #92400E; border: 1px solid #FDE68A; }
     .pill.green { background: var(--green-light); color: var(--green); }
+    .pill.red { background: var(--red-light); color: var(--red-dark); border: 1px solid #FECDD3; }
 
     /* Sample Lessons Grid */
     .sample-grid {
@@ -1237,7 +1238,7 @@
         </div>
       </div>
       <div class="header-actions">
-        <button class="icon-btn" id="btn-timer-toggle" type="button">⏱️ 00:00</button>
+        <button class="icon-btn" id="btn-timer-toggle" type="button" title="Bấm để chạy / tạm dừng đồng hồ">▶️ 00:00</button>
         <button class="icon-btn" id="btn-view-mode" type="button">💻 Giao diện: Tự động</button>
         <button class="icon-btn" id="btn-sound" type="button">🔊 Âm thanh: Bật</button>
         <button class="icon-btn" id="btn-open-guide" type="button">📖 Hướng dẫn</button>
@@ -5458,6 +5459,8 @@
       timerSec: 0,
       timerRunning: false,
       timerHandle: null,
+      timerManualPause: false,
+      lastRecordedTimerSec: 0,
       history: []
     };
 
@@ -5483,6 +5486,15 @@
 
     function escapeRegExp(str) {
       return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function normalizeVN(str, ignoreAccents = false) {
@@ -5600,10 +5612,14 @@
     function renderTimer() {
       const str = formatTime(state.timerSec);
       document.getElementById('stat-timer').textContent = str;
-      document.getElementById('btn-timer-toggle').textContent = (state.timerRunning ? '⏱️ ' : '⏸️ ') + str;
+      // Đang chạy hiện nút tạm dừng, đang dừng hiện nút chạy tiếp
+      document.getElementById('btn-timer-toggle').textContent = (state.timerRunning ? '⏸️ ' : '▶️ ') + str;
     }
 
-    function startTimer() {
+    function startTimer(force = false) {
+      // Học sinh đã chủ động tạm dừng thì các thao tác thường không tự chạy lại đồng hồ
+      if (state.timerManualPause && !force) return;
+      if (force) state.timerManualPause = false;
       if (state.timerRunning) return;
       state.timerRunning = true;
       clearInterval(state.timerHandle);
@@ -5614,18 +5630,21 @@
       renderTimer();
     }
 
-    function pauseTimer() {
+    function pauseTimer(manual = false) {
       clearInterval(state.timerHandle);
       state.timerRunning = false;
+      if (manual) state.timerManualPause = true;
       renderTimer();
     }
 
     function resetTimer(autoStart = false) {
       clearInterval(state.timerHandle);
       state.timerRunning = false;
+      state.timerManualPause = false;
       state.timerSec = 0;
+      state.lastRecordedTimerSec = 0;
       renderTimer();
-      if (autoStart) startTimer();
+      if (autoStart) startTimer(true);
     }
 
     // ====== 6. LỊCH SỬ LOCALSTORAGE & XUẤT CSV ======
@@ -5643,12 +5662,15 @@
       const now = new Date();
       const timeLabel = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + '<br>' +
                         String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0');
+      // Thời gian của riêng lượt này, không phải tích lũy cả phiên
+      const attemptSec = Math.max(0, state.timerSec - (state.lastRecordedTimerSec || 0));
+      state.lastRecordedTimerSec = state.timerSec;
       state.history.unshift({
         time: timeLabel,
         lesson: state.currentLesson.title,
         mode: modeName,
         result: resultStr,
-        duration: formatTime(state.timerSec)
+        duration: formatTime(attemptSec)
       });
       state.history = state.history.slice(0, 30);
       try {
@@ -5686,20 +5708,26 @@
         }
       }
 
-      tbody.innerHTML = state.history.map(row => `
+      tbody.innerHTML = state.history.map(row => {
+        const resStr = String(row.result || '');
+        const m10 = resStr.match(/(\d+(?:\.\d+)?)\/10\s*đ/);
+        const mPct = resStr.match(/(\d+(?:\.\d+)?)%/);
+        const pctVal = m10 ? parseFloat(m10[1]) * 10 : (mPct ? parseFloat(mPct[1]) : null);
+        const pillClass = pctVal === null ? '' : (pctVal >= 80 ? 'green' : (pctVal >= 50 ? 'amber' : 'red'));
+        return `
         <tr>
           <td>${row.time}</td>
-          <td><div class="hist-lesson-title">${row.lesson}</div></td>
-          <td>${row.mode}</td>
-          <td><span class="pill green">${row.result}</span></td>
-          <td>${row.duration}</td>
-        </tr>
-      `).join('');
+          <td><div class="hist-lesson-title">${escapeHtml(row.lesson)}</div></td>
+          <td>${escapeHtml(row.mode)}</td>
+          <td><span class="pill ${pillClass}">${escapeHtml(row.result)}</span></td>
+          <td>${escapeHtml(row.duration)}</td>
+        </tr>`;
+      }).join('');
     }
 
     function buildHistoryCSVText() {
       const header = ['Thoi diem', 'Bai hoc', 'Che do', 'Ket qua', 'Thoi gian lam'];
-      const rows = state.history.map(r => [r.time, r.lesson, r.mode, r.result, r.duration]
+      const rows = state.history.map(r => [String(r.time).replace(/<br\s*\/?>/gi, ' '), r.lesson, r.mode, r.result, r.duration]
         .map(val => '"' + String(val).replace(/"/g, '""') + '"').join(','));
       return [header.join(','), ...rows].join('\n');
     }
@@ -5918,10 +5946,11 @@
       const picked = (customKeywords && customKeywords.length) ? customKeywords.slice() : extractKeywordsFromText(plain);
 
       const mcqs = picked.slice(0, 2).map((kw, idx) => {
-        const sent = sentences.find(s => new RegExp(escapeRegExp(kw), 'i').test(s)) || sentences[idx % Math.max(1, sentences.length)] || clean;
+        const sent = sentences.find(s => new RegExp(escapeRegExp(kw), 'i').test(s)) || sentences[idx % Math.max(1, sentences.length)] || plain;
         const masked = sent.replace(new RegExp(escapeRegExp(kw), 'i'), '_____');
-        const distractors = picked.filter(x => x !== kw).slice(0, 3);
-        while (distractors.length < 3) distractors.push('Khái niệm khác ' + (distractors.length + 1));
+        // Chỉ dùng từ khóa thật làm phương án nhiễu; bài ít từ khóa thì ít phương án hơn, không bịa đáp án giả
+        const extraPool = extractKeywordsFromText(plain).filter(x => x.toLowerCase() !== kw.toLowerCase());
+        const distractors = shuffleArray([...new Set([...picked.filter(x => x !== kw), ...extraPool])]).slice(0, 3);
         return shuffleMcqOptions({
           q: 'Điền cụm từ đúng theo nội dung bài học: "' + masked + '"',
           options: [kw, ...distractors],
@@ -5930,13 +5959,19 @@
       });
 
       const trueFalse = [
-        { q: sentences[0] || clean.slice(0, 90), answer: true },
-        { q: 'Nội dung bài học không đề cập đến "' + (picked[0] || 'kiến thức trọng tâm') + '".', answer: false }
+        { q: sentences[0] || plain.slice(0, 90), answer: true }
       ];
+      if (sentences.length > 1 && picked.length > 1) {
+        const altKw = picked.find(k => !sentences[1].toLowerCase().includes(k.toLowerCase()));
+        const kwInSent = picked.find(k => new RegExp(escapeRegExp(k), 'i').test(sentences[1]));
+        if (altKw && kwInSent) {
+          trueFalse.push({ q: sentences[1].replace(new RegExp(escapeRegExp(kwInSent), 'i'), altKw), answer: false });
+        }
+      }
 
       const matching = picked.slice(0, 4).map((kw, i) => ({
-        left: 'Từ khóa ' + (i + 1) + ': ' + kw,
-        right: (sentences[i % Math.max(1, sentences.length)] || clean).slice(0, 56) + '...'
+        left: kw,
+        right: (sentences[i % Math.max(1, sentences.length)] || plain).slice(0, 56) + '...'
       }));
 
       return {
@@ -5960,7 +5995,7 @@
       const chapSel = document.getElementById('chapter-select');
       const subjList = getSubjectLessons();
       const chapters = ['Tất cả các chương', ...new Set(subjList.map(l => l.chapter))];
-      chapSel.innerHTML = chapters.map(c => `<option value="${c}">${c}</option>`).join('');
+      chapSel.innerHTML = chapters.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       populateLessonDropdown();
     }
 
@@ -6052,11 +6087,11 @@
       const subjList = getSubjectLessons();
       const list = chap === 'Tất cả các chương' ? subjList : subjList.filter(l => l.chapter === chap);
       const lesSel = document.getElementById('lesson-select');
-      let htmlOpts = list.map(l => `<option value="${l.id}">${l.title}</option>`).join('');
+      let htmlOpts = list.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.title)}</option>`).join('');
       const savedCustoms = loadSavedCustomLessons();
       if (savedCustoms.length) {
         htmlOpts += `<optgroup label="📝 Bài tự tạo đã lưu">` +
-          savedCustoms.map(c => `<option value="${c.id}">${c.title}</option>`).join('') +
+          savedCustoms.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.title)}</option>`).join('') +
           `</optgroup>`;
       }
       lesSel.innerHTML = htmlOpts;
@@ -6076,8 +6111,8 @@
         btn.type = 'button';
         btn.className = 'sample-card' + (state.currentLesson && state.currentLesson.id === item.id ? ' selected' : '');
         btn.innerHTML = `
-          <span class="sample-subject">${item.chapter}</span>
-          <span class="sample-title">${item.title}</span>
+          <span class="sample-subject">${escapeHtml(item.chapter)}</span>
+          <span class="sample-title">${escapeHtml(item.title)}</span>
           <span class="sample-meta">🔑 ${item.keywords.length} từ khóa • 📝 Trắc nghiệm 3 dạng</span>
         `;
         btn.addEventListener('pointerdown', () => soundClick());
@@ -6096,7 +6131,7 @@
       box.innerHTML = state.allKeywords.map((kw, idx) => {
         const active = state.selectedKeywords.includes(kw);
         return `<button type="button" class="kw-toggle-chip ${active ? 'active' : ''}" data-kw-idx="${idx}">
-          ${active ? '☑️' : '⬜'} ${kw}
+          ${active ? '☑️' : '⬜'} ${escapeHtml(kw)}
         </button>`;
       }).join('');
       document.getElementById('kw-count-pill').textContent = `${state.selectedKeywords.length} từ khóa đang bật`;
@@ -6136,20 +6171,21 @@
 
     function formatLessonHTML(rawText) {
       if (!rawText) return '';
-      const lines = rawText.split(/\n+/);
+      // Bỏ dấu định dạng Markdown (**, __, `) khi hiển thị, giữ nguyên số thứ tự mục
+      const lines = String(rawText).replace(/\*\*|__|`/g, '').split(/\n+/);
       return lines.map(line => {
         const t = line.trim();
         if (!t) return '';
         if (/^\d+\.\s+/.test(t)) {
-          return `<div class="fmt-h1">${t}</div>`;
+          return `<div class="fmt-h1">${escapeHtml(t)}</div>`;
         }
         if (/^[a-e]\)\s+/i.test(t)) {
-          return `<div class="fmt-h2">${t}</div>`;
+          return `<div class="fmt-h2">${escapeHtml(t)}</div>`;
         }
         const isSub = line.startsWith('  +') || t.startsWith('+ ');
         const isLi = t.startsWith('- ');
         if (isSub || isLi) {
-          const cleanLine = t.replace(/^[\-+]\s*/, '');
+          const cleanLine = escapeHtml(t.replace(/^[\-+]\s*/, ''));
           const colonIdx = cleanLine.indexOf(':');
           let bodyHtml = cleanLine;
           if (colonIdx > 0 && colonIdx <= 42 && !cleanLine.slice(0, colonIdx).includes('@@BLANK_')) {
@@ -6157,7 +6193,7 @@
           }
           return `<div class="${isSub ? 'fmt-sub' : 'fmt-li'}">${bodyHtml}</div>`;
         }
-        return `<div class="fmt-p">${t}</div>`;
+        return `<div class="fmt-p">${escapeHtml(t)}</div>`;
       }).join('');
     }
 
@@ -6224,19 +6260,27 @@
       const poolKws = validPairs.map(vp => vp.kw);
 
       // Phần A: tối đa 10 câu (ưu tiên câu mẫu biên soạn sẵn, sau đó sinh từ câu văn chứa đúng từ khóa)
-      const mcqs = lesson.mcqs.slice(0, mcqTarget);
+      const mcqs = lesson.mcqs.filter(m => m.options && m.options.length >= 2).slice(0, mcqTarget);
+      const usedMcqMasked = new Set(mcqs.map(m => normalizeVN(m.q, true)));
       let idx = 0;
-      while (mcqs.length < mcqTarget && validPairs.length) {
+      let guardMcq = 0;
+      while (mcqs.length < mcqTarget && validPairs.length && guardMcq < validPairs.length * 3) {
         const vp = validPairs[idx % validPairs.length];
+        idx++;
+        guardMcq++;
         const masked = vp.sent.replace(new RegExp(escapeRegExp(vp.kw), 'i'), '_____');
+        const qText = 'Chọn từ/cụm từ đúng điền vào chỗ trống: "' + masked + '"';
+        // Không lặp lại cùng một câu hỏi/nội dung đã có trong đề
+        if (usedMcqMasked.has(normalizeVN(qText, true)) || usedMcqMasked.has(normalizeVN(masked, true))) continue;
         const distractors = shuffleArray(poolKws.filter(x => x.toLowerCase() !== vp.kw.toLowerCase())).slice(0, 3);
-        while (distractors.length < 3) distractors.push('Kiến thức khác ' + (distractors.length + 1));
+        if (!distractors.length) continue;
+        usedMcqMasked.add(normalizeVN(qText, true));
+        usedMcqMasked.add(normalizeVN(masked, true));
         mcqs.push(shuffleMcqOptions({
-          q: 'Chọn từ/cụm từ đúng điền vào chỗ trống: "' + masked + '"',
+          q: qText,
           options: [vp.kw, ...distractors],
           answer: 0
         }));
-        idx++;
       }
 
       // Phần B: tối đa 10 câu Đúng/Sai (biến đổi dữ kiện thực tế thay vì mẫu rập khuôn)
@@ -6262,7 +6306,7 @@
       let tfIdx = 0;
       const usedTfQ = new Set(trueFalse.map(t => t.q));
       while (trueFalse.length < tfTarget && sentences.length) {
-        const isTrue = tfIdx % 2 === 0;
+        const isTrue = Math.random() < 0.5;
         const vp = validPairs[tfIdx % Math.max(1, validPairs.length)];
         const rawSent = vp ? vp.sent : sentences[tfIdx % sentences.length];
         const sent = stripFormattingMarkers(rawSent);
@@ -6367,6 +6411,8 @@
       setLessonEditMode(false);
       document.getElementById('stat-lesson').textContent = lesson.subject;
       document.getElementById('peek-content').innerHTML = formatLessonHTML(lesson.text);
+      const kwInput = document.getElementById('new-kw-input');
+      if (kwInput) kwInput.value = '';
       renderSamples();
       renderKeywordSelector();
       initCloze();
@@ -6536,12 +6582,12 @@
       pop.dataset.forIdx = String(idx);
       pop.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-          <div><strong>💡 Gợi ý cho ô trống ${idx + 1}:</strong> Cụm từ gồm <strong>${ans.split(' ').length} tiếng</strong>, bắt đầu bằng: <code>${firstLetters}</code></div>
+          <div><strong>💡 Gợi ý cho ô trống ${idx + 1}:</strong> Cụm từ gồm <strong>${ans.split(' ').length} tiếng</strong>, bắt đầu bằng: <code>${escapeHtml(firstLetters)}</code></div>
           <button type="button" class="btn btn-outline btn-sm" id="btn-close-inline-hint" style="min-height:32px; padding:2px 8px; font-size:0.78rem;">✖️</button>
         </div>
         <div style="font-size:0.84rem; margin-top:4px;">Chạm nhanh vào đáp án gợi ý nếu em chưa nhớ ra:</div>
         <div class="hint-choices">
-          ${choices.map(c => `<button type="button" class="hint-choice-btn" data-pick="${idx}" data-val="${c.replace(/"/g, '&quot;')}">${c}</button>`).join('')}
+          ${choices.map(c => `<button type="button" class="hint-choice-btn" data-pick="${idx}" data-val="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}
         </div>
       `;
 
@@ -6574,6 +6620,16 @@
     }
 
     function checkCloze() {
+      if (!state.clozeItems.length) {
+        soundError();
+        showToast('Bài này chưa tạo được ô trống nào. Em hãy chọn bài khác hoặc thêm từ khóa nhé!');
+        return;
+      }
+      if (!state.clozeItems.some(item => (item.userVal || '').trim())) {
+        soundError();
+        showToast('Em chưa điền ô nào! Hãy điền ít nhất một từ khóa trước khi chấm điểm nhé.');
+        return;
+      }
       let ok = 0;
       state.clozeItems.forEach((item, idx) => {
         const inp = document.querySelector(`.blank-input[data-blank="${idx}"]`);
@@ -6653,7 +6709,7 @@
 
       // So sánh từng từ theo thứ tự (LCS) bằng cặp { raw, norm } để không lệch chỉ số khi có dấu gạch ngang (–, -)
       const origRawTokens = stripFormattingMarkers(state.currentLesson.text).replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
-      const userRawTokens = rawUser.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
+      const userRawTokens = stripFormattingMarkers(rawUser).replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
       const origPairs = origRawTokens.map(raw => ({ raw, norm: normalizeVN(raw, true) })).filter(p => p.norm);
       const userPairs = userRawTokens.map(raw => ({ raw, norm: normalizeVN(raw, true) })).filter(p => p.norm);
 
@@ -6754,7 +6810,7 @@
       document.getElementById('oral-kw-chips').innerHTML = kws.map((kw, i) => {
         const matched = userNorm.includes(normalizeVN(kw, true));
         if (matched) kwHits++;
-        return `<span class="kw-chip ${matched ? 'hit' : ''}">${matched ? '✅ ' + kw : '⬜ Ý chính ' + (i + 1) + ' (chưa nêu)'}</span>`;
+        return `<span class="kw-chip ${matched ? 'hit' : ''}">${matched ? '✅ ' + escapeHtml(kw) : '⬜ Ý chính ' + (i + 1) + ' (chưa nêu)'}</span>`;
       }).join('');
 
       const wordPct = origTokens.length ? (matchedWords / origTokens.length) * 100 : 0;
@@ -6810,13 +6866,13 @@
         html += `
           <div class="quiz-block" data-mcq="${idx}">
             <div class="quiz-q-header">
-              <div class="quiz-q-title">Phần A • Câu ${idx + 1} (Nhiều lựa chọn): ${m.q}</div>
-              <button type="button" class="btn btn-outline btn-sm btn-speak-q" data-speak="${m.q.replace(/"/g, '&quot;')}">🔊 Đọc</button>
+              <div class="quiz-q-title">Phần A • Câu ${idx + 1} (Nhiều lựa chọn): ${escapeHtml(m.q)}</div>
+              <button type="button" class="btn btn-outline btn-sm btn-speak-q" data-speak="${escapeHtml(m.q)}">🔊 Đọc</button>
             </div>
             <div class="opt-grid">
               ${m.options.map((opt, oIdx) => `
                 <button type="button" class="opt-btn" data-type="mcq" data-q="${idx}" data-opt="${oIdx}">
-                  ${String.fromCharCode(65 + oIdx)}. ${opt}
+                  ${String.fromCharCode(65 + oIdx)}. ${escapeHtml(opt)}
                 </button>`).join('')}
             </div>
           </div>`;
@@ -6827,8 +6883,8 @@
         html += `
           <div class="quiz-block" data-tf="${idx}">
             <div class="quiz-q-header">
-              <div class="quiz-q-title">Phần B • Câu ${idx + 1} (Đúng / Sai): ${tf.q}</div>
-              <button type="button" class="btn btn-outline btn-sm btn-speak-q" data-speak="${tf.q.replace(/"/g, '&quot;')}">🔊 Đọc</button>
+              <div class="quiz-q-title">Phần B • Câu ${idx + 1} (Đúng / Sai): ${escapeHtml(tf.q)}</div>
+              <button type="button" class="btn btn-outline btn-sm btn-speak-q" data-speak="${escapeHtml(tf.q)}">🔊 Đọc</button>
             </div>
             <div class="opt-grid">
               <button type="button" class="opt-btn" data-type="tf" data-q="${idx}" data-val="true">✔️ Đúng</button>
@@ -6852,11 +6908,11 @@
                 const r = rightShuffled[i];
                 return `
                   <button type="button" class="match-item" data-set="${setIdx}" data-side="left" data-idx="${i}">
-                    <span>${m.left}</span><span class="dot"></span>
+                    <span>${escapeHtml(m.left)}</span><span class="dot"></span>
                   </button>
                   <div class="match-spacer"></div>
                   <button type="button" class="match-item" data-set="${setIdx}" data-side="right" data-orig="${r.origIdx}">
-                    <span class="dot"></span><span>${r.text}</span>
+                    <span class="dot"></span><span>${escapeHtml(r.text)}</span>
                   </button>`;
               }).join('')}
             </div>
@@ -6874,13 +6930,13 @@
             </div>
             <div class="dnd-bank" data-dnd-bank="${dIdx}">
               ${shuffledWords.map((w, wIdx) => `
-                <button type="button" class="dnd-chip" draggable="true" data-dnd-set="${dIdx}" data-chip-idx="${wIdx}" data-word="${w.replace(/"/g, '&quot;')}">${w}</button>
+                <button type="button" class="dnd-chip" draggable="true" data-dnd-set="${dIdx}" data-chip-idx="${wIdx}" data-word="${escapeHtml(w)}">${escapeHtml(w)}</button>
               `).join('')}
             </div>
             <div class="quiz-fill-list">
               ${items.map((it, sIdx) => {
                 const slotBtn = `<button type="button" class="dnd-slot" data-dnd-set="${dIdx}" data-slot="${sIdx}">[ Ô ${sIdx + 1} ]</button>`;
-                return `<div class="quiz-fill-item" data-dnd-item="${dIdx}-${sIdx}"><div class="dnd-picker-anchor" data-picker-anchor="${dIdx}-${sIdx}"></div><div>${sIdx + 1}. ${it.prompt.replace('@@SLOT@@', slotBtn)}</div></div>`;
+                return `<div class="quiz-fill-item" data-dnd-item="${dIdx}-${sIdx}"><div class="dnd-picker-anchor" data-picker-anchor="${dIdx}-${sIdx}"></div><div>${sIdx + 1}. ${escapeHtml(it.prompt).replace('@@SLOT@@', slotBtn)}</div></div>`;
               }).join('')}
             </div>
           </div>`;
@@ -6896,7 +6952,7 @@
             <div class="quiz-fill-list">
               ${items.map((it, sIdx) => {
                 const inp = `<input type="text" class="blank-input quiz-fill-input" data-fill-set="${fIdx}" data-slot="${sIdx}" placeholder="Ý ${sIdx + 1}" aria-label="Điền khuyết ý ${sIdx + 1}">`;
-                return `<div class="quiz-fill-item">${sIdx + 1}. ${it.prompt.replace('@@SLOT@@', inp)}</div>`;
+                return `<div class="quiz-fill-item">${sIdx + 1}. ${escapeHtml(it.prompt).replace('@@SLOT@@', inp)}</div>`;
               }).join('')}
             </div>
           </div>`;
@@ -7008,7 +7064,7 @@
         picker.innerHTML = `
           <div class="dnd-inline-picker-title">👇 Chọn từ khóa cho [ Ô ${sIdx + 1} ]:</div>
           ${remainingChips.length
-            ? remainingChips.map(c => `<button type="button" class="dnd-pick-btn" data-pick-chip="${c.chipIdx}" data-pick-word="${c.word.replace(/"/g, '&quot;')}">${c.word}</button>`).join('')
+            ? remainingChips.map(c => `<button type="button" class="dnd-pick-btn" data-pick-chip="${c.chipIdx}" data-pick-word="${escapeHtml(c.word)}">${escapeHtml(c.word)}</button>`).join('')
             : '<span style="font-size:0.82rem; color:var(--muted);">Đã chọn hết các từ khóa.</span>'}
           ${curEntry ? '<button type="button" class="btn btn-danger btn-sm" data-clear-this-slot="1" style="min-height:36px; padding:4px 10px;">✖️ Bỏ chọn ô này</button>' : ''}
         `;
@@ -7345,6 +7401,19 @@
     }
 
     function retryWrongQuiz() {
+      const lessonPre = state.currentLesson;
+      const setsPre = lessonPre.matchingSets || [lessonPre.matching];
+      const hasWrong =
+        lessonPre.mcqs.some((m, i) => state.mcqAnswers[i] !== m.answer) ||
+        lessonPre.trueFalse.some((tf, i) => state.tfAnswers[i] !== tf.answer) ||
+        setsPre.some((pairList, sIdx) => pairList.some((_, i) => (state.matchPairs[sIdx] || {})[i] !== i)) ||
+        (lessonPre.dndSets || []).some((items, dIdx) => items.some((it, sIdx) => normalizeVN(((state.dndAnswers[dIdx] || {})[sIdx] || {}).word || '', true) !== normalizeVN(it.answer, true))) ||
+        (lessonPre.fillSets || []).some((items, fIdx) => items.some((it, sIdx) => normalizeVN((state.fillAnswers[fIdx] || {})[sIdx] || '', true) !== normalizeVN(it.answer, true)));
+      if (state.quizChecked && !hasWrong) {
+        soundWin();
+        showToast('Em đã đúng hết rồi, không còn câu sai để làm lại!');
+        return;
+      }
       const sumCard = document.getElementById('quiz-summary-card');
       if (sumCard) { sumCard.style.display = 'none'; delete sumCard.dataset.hasKey; }
       const showAnsBtn = document.getElementById('btn-show-answers');
@@ -7354,7 +7423,7 @@
       const dndSets = lesson.dndSets || [];
       const fillSets = lesson.fillSets || [];
       state.quizChecked = false;
-      startTimer();
+      startTimer(true);
       lesson.mcqs.forEach((m, idx) => {
         if (state.mcqAnswers[idx] !== m.answer) {
           delete state.mcqAnswers[idx];
@@ -7627,7 +7696,7 @@
       document.getElementById('recall-cloze-view').style.display = 'none';
       document.getElementById('recall-oral-view').style.display = 'block';
       document.getElementById('peek-content').style.display = 'none';
-      startTimer();
+      startTimer(true);
       showToast('Đã lưu & ẩn nội dung! Bây giờ em hãy đọc hoặc gõ lại kiến thức đã nhớ.');
     });
 
@@ -7658,7 +7727,7 @@
     let recognition = null;
     document.getElementById('btn-mic').addEventListener('click', () => {
       soundClick();
-      startTimer();
+      startTimer(true);
       const micBtn = document.getElementById('btn-mic');
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
@@ -7775,13 +7844,13 @@
       soundClick();
       if (!syncCustomLessonIfChanged(true)) return;
       switchTab('panel-recall');
-      startTimer();
+      startTimer(true);
     });
     document.getElementById('btn-to-quiz').addEventListener('click', () => {
       soundClick();
       if (!syncCustomLessonIfChanged(true)) return;
       switchTab('panel-quiz');
-      startTimer();
+      startTimer(true);
     });
     document.getElementById('btn-tts-lesson').addEventListener('click', (e) => speakVietnamese(state.currentLesson.text, e.currentTarget));
     document.getElementById('btn-check-cloze').addEventListener('click', checkCloze);
@@ -7807,11 +7876,10 @@
     document.getElementById('btn-timer-toggle').addEventListener('click', () => {
       soundClick();
       if (state.timerRunning) {
-        clearInterval(state.timerHandle);
-        state.timerRunning = false;
-        renderTimer();
+        pauseTimer(true);
+        showToast('Đã tạm dừng đồng hồ. Bấm ▶️ để chạy tiếp.');
       } else {
-        startTimer();
+        startTimer(true);
       }
     });
 
@@ -7886,19 +7954,19 @@
       const fillSets = lesson.fillSets || [];
       const dndKeyHtml = dndSets.map((items, dIdx) => `
         <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #93C5FD;">
-          <strong>🔑 Đáp án Phần D (Kéo thả) • Câu ${dIdx + 1}:</strong> ${items.map((it, i) => `(${i+1}) <strong>${it.answer}</strong>`).join(' • ')}
+          <strong>🔑 Đáp án Phần D (Kéo thả) • Câu ${dIdx + 1}:</strong> ${items.map((it, i) => `(${i+1}) <strong>${escapeHtml(it.answer)}</strong>`).join(' • ')}
         </div>
       `).join('');
       const fillKeyHtml = fillSets.map((items, fIdx) => `
         <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #93C5FD;">
-          <strong>🔑 Đáp án Phần E (Điền khuyết) • Câu ${fIdx + 1}:</strong> ${items.map((it, i) => `(${i+1}) <strong>${it.answer}</strong>`).join(' • ')}
+          <strong>🔑 Đáp án Phần E (Điền khuyết) • Câu ${fIdx + 1}:</strong> ${items.map((it, i) => `(${i+1}) <strong>${escapeHtml(it.answer)}</strong>`).join(' • ')}
         </div>
       `).join('');
       const keyHtml = sets.map((pairList, sIdx) => `
         <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #93C5FD;">
           <strong>🔑 Đáp án Phần C • Câu ${sIdx + 1}:</strong>
           <ul style="margin:4px 0 0 18px; padding:0; font-size:0.86rem;">
-            ${pairList.map(p => `<li><strong>${p.left}</strong> → ${p.right}</li>`).join('')}
+            ${pairList.map(p => `<li><strong>${escapeHtml(p.left)}</strong> → ${escapeHtml(p.right)}</li>`).join('')}
           </ul>
         </div>
       `).join('');
@@ -7964,8 +8032,12 @@
       const rebuilt = buildLessonFromText(state.currentLesson.title, state.currentLesson.text, base, state.selectedKeywords);
       state.currentLesson = applyQuizCounts(rebuilt);
       initQuiz();
-      const total = state.currentLesson.mcqs.length + state.currentLesson.trueFalse.length + state.currentLesson.matching.length;
-      showToast(`Đã cập nhật bộ đề thành ${total} câu/cặp!`);
+      const L = state.currentLesson;
+      const total = L.mcqs.length + L.trueFalse.length
+        + (L.matchingSets || []).reduce((sum, arr) => sum + arr.length, 0)
+        + (L.dndSets || []).reduce((sum, arr) => sum + arr.length, 0)
+        + (L.fillSets || []).reduce((sum, arr) => sum + arr.length, 0);
+      showToast(`Đã cập nhật bộ đề thành ${total} ý!`);
     });
     document.getElementById('btn-clear-history').addEventListener('click', () => {
       soundClick();
@@ -7992,7 +8064,13 @@
           if (customFound) restored = customFound;
           else {
             const sampleFound = SAMPLE_LESSONS.find(s => s.id === lastId);
-            if (sampleFound) restored = buildLessonFromText(sampleFound.title, sampleFound.text, sampleFound);
+            if (sampleFound) {
+              restored = buildLessonFromText(sampleFound.title, sampleFound.text, sampleFound);
+              // Đồng bộ thẻ phân môn/chương với bài được khôi phục
+              state.activeSubject = sampleFound.subject;
+              document.querySelectorAll('[data-subj]').forEach(b => b.classList.toggle('active', b.dataset.subj === sampleFound.subject));
+              refreshChapterOptions();
+            }
           }
         }
       } catch (e) {}
